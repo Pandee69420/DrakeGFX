@@ -1,0 +1,124 @@
+package com.example.drakegfx.storage
+
+import java.io.File
+import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+
+internal fun File.ensureDirectory() = apply {
+    check(isDirectory || mkdirs()) { "Cannot create $name" }
+}
+
+internal fun File.moveTo(destination: File) {
+    check(!destination.exists()) { "Already exists: ${destination.name}" }
+    Files.move(toPath(), destination.toPath(), ATOMIC_MOVE)
+}
+
+internal fun File.clearPrivateTree() {
+    check(!exists() || deleteRecursively()) { "Cannot clean up $name" }
+}
+
+internal val packageId = Regex("[0-9a-f]{64}")
+internal typealias Progress = (Int, Int, String) -> Unit
+
+internal data class LocalSkin(
+    val id: String,
+    val name: String,
+    val count: Int,
+    val bytes: Long,
+    val applied: Boolean,
+    val skipped: Int = 0
+)
+
+/** Called serially on the IO dispatcher. Names from document providers are display-only. */
+internal class PackageLibrary(private val root: File) {
+    private val packages = root.resolve("packages")
+    private val incoming = root.resolve("incoming")
+    private val sandbox = Sandbox(root.resolve("test"))
+    fun transactions(game: Game) = GameTransactions(root.resolve("installations/${game.appId}"))
+    private fun directory(id: String): File {
+        require(packageId.matches(id))
+        return packages.resolve(id)
+    }
+
+    fun list(game: Game? = null): List<LocalSkin> {
+        incoming.clearPrivateTree()
+        val active = if (game == null) sandbox.active() else transactions(game).activeIds()
+        return packages.ensureDirectory().listFilesOrThrow().map { dir ->
+            require(packageId.matches(dir.name))
+            val info = dir.resolve("info").readLines()
+            val count = info[1].toInt()
+            val applied = dir.name in active
+            val skipped = when {
+                !applied -> 0
+                game == null -> count - sandbox.appliedCount(dir.name)
+                else -> count - transactions(game).appliedCount(dir.name)
+            }
+            LocalSkin(dir.name, info[0], count, dir.resolve("skin.zip").length(), applied, skipped)
+        }.sortedBy { it.name.lowercase() }
+    }
+
+    fun importZip(name: String, input: InputStream, progress: Progress): List<String> {
+        packages.ensureDirectory()
+        incoming.clearPrivateTree()
+        incoming.ensureDirectory()
+        try {
+            val file = incoming.resolve("skin.zip")
+            val id = file.outputStream().use { input.hashAndCopy(it) }
+            val dest = directory(id)
+            if (dest.exists() && dest.resolve("skin.zip").sha256() == id) {
+                return listOf("Already saved • reused the existing ZIP")
+            }
+            check(!dest.exists()) { "Stored ZIP is damaged. Restore and remove it before importing again." }
+            val results = SkinArchive(file).use { archive ->
+                val assets = archive.plan()
+                assets.mapIndexed { index, asset ->
+                    progress(index, assets.size, asset.path)
+                    archive.read(asset)
+                    "Verified  ${asset.path}"
+                }
+            }
+            val label = name.replace(Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"), " ")
+                .trim().take(180).ifBlank { "Imported skin" }
+            incoming.resolve("info").writeText("$label\n${results.size}")
+            incoming.moveTo(dest)
+            return results
+        } finally {
+            incoming.clearPrivateTree()
+        }
+    }
+
+    fun delete(id: String): List<String> {
+        check(id !in sandbox.active() && Game.entries.none { transactions(it).owns(id) }) {
+            "Restore or recover this skin in every target before deleting it"
+        }
+        incoming.clearPrivateTree()
+        directory(id).moveTo(incoming)
+        incoming.clearPrivateTree()
+        return listOf("Removed the saved ZIP")
+    }
+
+    private fun openVerified(id: String): SkinArchive {
+        val zip = directory(id).resolve("skin.zip")
+        check(zip.sha256() == id) { "Saved ZIP has changed" }
+        return SkinArchive(zip)
+    }
+
+    fun seed(id: String) = openVerified(id).use { sandbox.seed(it.plan().first().path) }
+
+    fun apply(id: String, progress: Progress, approved: List<String> = emptyList()) =
+        openVerified(id).use { archive -> sandbox.apply(id, archive, progress, approved) }
+            .withSkipped(approved)
+
+    fun applyGame(id: String, game: Game, assets: GameAssets, progress: Progress,
+                  approved: List<String> = emptyList()) =
+        openVerified(id).use { transactions(game).apply(id, it, assets, progress, approved) }
+            .withSkipped(approved)
+
+    private fun List<String>.withSkipped(paths: List<String>) =
+        paths.map { "Skipped conflict  $it" } + this
+
+    fun restore(id: String?, progress: Progress) = sandbox.restore(id, progress)
+}
+
+internal fun File.listFilesOrThrow() = checkNotNull(listFiles()) { "Cannot read $name" }

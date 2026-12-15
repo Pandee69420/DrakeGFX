@@ -1,0 +1,101 @@
+# DrakeGFX development
+
+## Selective conflict handling · 16 December 2026
+
+The user confirmed the revised Dyrroth restoration on the tablet. Conflict review now supersedes the original blanket rejection. Sandbox and game operations show a warning before publishing changes. Users can cancel or skip the listed conflicts. An entirely conflicting archive remains blocked. Only accepted paths are backed up and managed. Skipped files remain with their first owner and are never automatically reassigned. Restore and reapply the partial skin to include newly available paths.
+
+The debug build, lint and all 16 JVM tests passed. The Selena-first sample test applied 64 Dyrroth assets and skipped three. Temporary game trees verified both restore orders. The in-place tablet update succeeded and all three saved ZIPs remained present. No India records were active after installation. Live visual results for partial skins remain unverified.
+
+## Restore fix · 16 December 2026
+
+The user confirmed live India apply and restoration and later reported a blocked Dyrroth restore after testing multiple packages. A read-only comparison found 63 paths matching the skin and four already matching their pre-apply originals, including `Audio/android/sfx_1851.2021.bnk`. The manifest and private file copies verified successfully. The cause of the four reversions is unknown.
+
+Restore now accepts original hashes, rechecks and skips those paths, and records a zero in the write journal so recovery cannot reapply them. Unknown hashes still block modification. Existing journal entries with value one remain compatible. Debug build, lint and 15 JVM tests passed, including interrupted restoration with an already-original path. The revised restore still needs live testing.
+
+The three Dyrroth/Selena collisions below have distinct payloads in each ZIP. Keep blocking those simultaneous replacements. The reported background effect has not been isolated to a specific asset.
+
+## Current build · Edition selection and resource routing
+
+The shared offline library now supports a private sandbox and two installed-game destinations. The first launch selects Sandbox. The picker saves the user's explicit choice across restarts and disables absent editions. If the selected game disappears, operations remain unavailable until the user changes targets or reinstalls the game. Package visibility and version names refresh on resume and on demand. No package name in an archive can change the selected destination.
+
+| Target | Primary user directory confirmed by project owner |
+| --- | --- |
+| India | `/storage/emulated/0/Android/data/com.mobiin.gp/files/dragon2017/assets` |
+| Global | `/storage/emulated/0/Android/data/com.mobile.legends/files/dragon2017/assets` |
+
+### ZIP routing
+
+The scanner accepts direct resource folders, Android/data trees, dragon2017, assets and mixed creator wrappers, including ZIPs without explicit directory entries. It matches resource folder names case-insensitively, strips wrappers, preserves the path below the resource root and keeps AstcInPack/UI distinct from top-level UI. Files outside resource trees are ignored. Unsafe paths, colliding outputs and unsupported files within the selected trees fail validation. Only the observed .bnk and .unity3d types are accepted. The same valid ZIP can be used for both targets. This does not prove every skin is compatible with every game release.
+
+### Game operations
+
+- `ResourceService` is a non-daemon Shizuku UserService with a small AIDL interface. It accepts only two fixed package IDs, validates every relative resource path again and requires existing accessible assets and unambiguous resource directories. It uses their on-disk root casing. It never falls back to a different game or to the parent dragon2017 directory. Android access restrictions can still block operations.
+- Before changes, close the game, check the displayed path and confirm authorization. DrakeGFX cannot determine whether the game permits a package or whether the game is closed. The elevated service transfers file contents using descriptors. Every replacement uses a verified temporary file in the destination directory followed by an atomic rename. Removal requires matching the recorded hash.
+- `GameTransactions` preflights overlaps and stages originals and skin bytes privately under `noBackupFilesDir/drake/installations/<package>`. Committed records support individual and full restore. A package used by another target cannot be removed. The displayed ZIP total excludes staging and backup bytes. Restore before clearing app storage, uninstalling DrakeGFX or updating either game.
+- Multi-file changes use a rollback journal. A failed operation attempts immediate rollback. A process crash or missing Shizuku connection can leave interim files visible until recovery. Reconnect Shizuku, select that edition and use **Recover** before reopening the game. Recovery avoids overwriting unknown content. A file changed externally can require manual investigation. No guarantees are made for power loss, concurrent game updates or orphaned temporary files.
+
+### Verification and remaining limits
+
+The debug Gradle build passed with 14 JVM tests, 2 API 37 instrumentation tests and zero lint errors. Two dependency update notices remain. The three valid supplied archives passed game-backend tests in temporary India and Global trees, including conflict rejection, individual and full restore. Other tests simulate lost service replies, changed files and failed rollback. The Compose picker test supplies simulated installation states. The emulator showed Sandbox selected and both missing games disabled.
+
+No connected device had Shizuku and a real game installed. Live package discovery, permission callbacks, filesystem access, descriptor transfer, game compatibility and recovery through a real service disconnect still need on-device verification. No actual game files were modified during development. Retest with the following Gradle tasks on a dedicated test emulator.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest
+```
+
+## Milestone 1 · Historical sandbox baseline · 15 December 2026
+
+The Android Studio starter used one app module, Kotlin, Compose, Material 3, AGP 9.5.3, Gradle 9.6.0, minimum SDK 30 and target/compile SDK 37. The application ID remains `com.example.drakegfx`. Git was initialized in the existing project. The local ZIPs in `sample_skins/` are ignored and are never bundled with the app.
+
+The [Indian Play listing](https://play.google.com/store/apps/details?gl=IN&id=com.mobiin.gp) identifies Moba Legends as `com.mobiin.gp`. The UI checks package visibility and shows an installed version when available. Neither the listing nor the samples establishes a valid Indian resource destination. The requested `mobiin` mapping, compatible game versions and authorization for changes are unverified. No game files are read or written.
+
+## Archive inspection
+
+| Local ZIP | Files | Layout | Integrity |
+| --- | ---: | --- | --- |
+| Basic - Alpha Legend NEW UPDATE | 122 | One wrapper, global prefix | Rejected. Five entries failed to read, including a CRC mismatch and invalid local headers |
+| Dyrroth Kof Orochi Chris | 67 | Direct asset roots | Passed, including one empty file |
+| Martis Epic Wild Renegade - Default | 54 | Two wrappers, global prefix, lowercase roots | Passed, including three empty files |
+| Selena Aspirant - Default | 206 | One wrapper, global prefix | Passed |
+
+The global prefix is `com.mobile.legends/files/dragon2017/assets/`. Only paths below it are used in the test tree. Direct roots are also accepted. Names retain their original case. The four observed roots are Art, Audio, AstcInPack and UI. Payloads use .unity3d and .bnk. Integrity checks do not establish provenance or confirm cosmetic content. Empty files remain confined to the test environment.
+
+Dyrroth and Selena collide on three paths after case folding. The app rejects the entire second application even when an overlapping file might have identical bytes.
+
+- `art/android/h/heroshow_ip03_add.unity3d`
+- `astcinpack/ui/android/atlas_hero_head.unity3d`
+- `ui/android/atlas_hero_head.unity3d`
+
+## Architecture
+
+- `MainActivity` and `LibraryScreen` use a dark responsive Compose layout, a system document picker, progress, operation reports and independent Shizuku controls. `LibraryModel` retains UI state across rotations, serializes storage operations and runs them on the IO dispatcher. The latest report is held in memory.
+- `ShizukuConnection` follows the [Shizuku API guide](https://github.com/RikkaApps/Shizuku-API) with API/provider 13.1.5, package visibility, binder callbacks, permission checks, user-initiated requests, denial handling and refresh on resume. No elevated service or broad storage access is needed for this milestone.
+- `PackageLibrary` copies selected documents to private persistent `noBackupFilesDir/drake`. A verified archive and display metadata are published together under `packages/<sha256>/`. The display name never selects a filesystem path. Identical imports reuse the stored copy. The app checks the archive digest before use. Active ZIPs must be restored before deletion. Usage counts saved ZIP bytes only. Clearing app data or uninstalling removes this storage.
+- `SkinArchive` checks path segments, layout, file types, case-insensitive duplicate paths, file/directory conflicts, compression, actual expanded sizes and CRC. Only regular files are written. Current limits are 192 MiB per ZIP, 2,048 entries, 64 MiB per file and 384 MiB total expanded data. These local safeguards may reject other formats.
+- `Sandbox` stores test files in `test/current/assets` and per-package manifests with original copies in `test/current/records`. Each operation copies the current snapshot to `next`, edits that copy and publishes via same-filesystem atomic directory renames. Startup recovers `previous` if publication was interrupted and discards unfinished staging. Restore verifies recorded hashes, removes only files created by that package and preserves unrelated files. Empty directories can remain. The optional test original deliberately survives restoration.
+- This design requires space for a second test tree during edits. It targets single-process private storage and process interruption. Power-loss durability and atomic updates across external storage providers have not been established. Do not reuse the snapshot swap against a live game tree.
+
+## Verification
+
+Run from the project root with the Android Studio JDK and configured SDK.
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+The debug build passed. All eight JVM tests passed, including seven storage tests and the starter test. The local sample test ran with all four archives present and skips when fixtures are missing. It expects the supplied Alpha copy to fail. Revisit that expectation if the sample is replaced. Other tests cover malformed paths, tampering, backup corruption, duplicate imports, conflicts, changed targets, interrupted edits, recovery, deletion and individual/full restoration. Lint reported zero errors and two dependency update notices for Kotlin Compose and the Compose BOM. The debug APK is in `app/build/outputs/apk/debug/app-debug.apk`.
+
+A temporary read-only API 37 emulator verified the missing-Shizuku state, document picker, import, test apply, per-file reports, cold restart, individual restore, restore all and phone portrait, landscape and simulated tablet layouts. Dyrroth and Martis together restored 121 paths, leaving exactly the two test originals. The emulator was closed after testing.
+
+### Manual checks
+
+1. Copy a valid local sample to the device and choose **Import ZIP**. Import it again to confirm the saved count stays unchanged.
+2. Choose **Set up backup test**, confirm, then **Test apply**. Open the report and verify the first path was backed up and replaced.
+3. Restart, then use **Restore**. Check the report for the restored original and removed new files. Apply Dyrroth and try Selena to check conflict handling. Add Martis and use **Restore all**.
+4. Try the supplied Alpha archive. Expect an import failure with no new package. Delete an inactive ZIP to remove only its private copy.
+5. On a device with Shizuku installed, test stopped, running, denial, grant, disconnect and reconnect. Verify the Indian package version separately. These live checks remain outstanding.
+
+## Next milestones
+
+Verify live Shizuku access and the selected edition on a permitted test installation. No download source is configured. Plan a data-driven hero catalogue with previews, search and filters, Room for favorites and saved presets, conflict-aware bulk apply, downloads from an authorized source, and expanded Home, Heroes, Favorites, Downloads and Settings screens. Wait for user confirmation after testing before committing.
