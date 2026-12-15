@@ -58,15 +58,23 @@ internal class PackageLibrary(private val root: File) {
         }.sortedBy { it.name.lowercase() }
     }
 
-    fun importZip(name: String, input: InputStream, progress: Progress): List<String> {
+    fun hasValid(id: String): Boolean {
+        val file = directory(id).resolve("skin.zip")
+        return file.isFile && file.sha256() == id
+    }
+
+    fun importZip(name: String, input: InputStream, progress: Progress,
+                  expected: String? = null, saved: (String) -> Unit = {}): List<String> {
         packages.ensureDirectory()
         incoming.clearPrivateTree()
         incoming.ensureDirectory()
         try {
             val file = incoming.resolve("skin.zip")
             val id = file.outputStream().use { input.hashAndCopy(it) }
+            require(expected == null || expected == id) { "ZIP checksum mismatch. Try another source." }
             val dest = directory(id)
             if (dest.exists() && dest.resolve("skin.zip").sha256() == id) {
+                saved(id)
                 return listOf("Already saved • reused the existing ZIP")
             }
             check(!dest.exists()) { "Stored ZIP is damaged. Restore and remove it before importing again." }
@@ -82,6 +90,7 @@ internal class PackageLibrary(private val root: File) {
                 .trim().take(180).ifBlank { "Imported skin" }
             incoming.resolve("info").writeText("$label\n${results.size}")
             incoming.moveTo(dest)
+            saved(id)
             return results
         } finally {
             incoming.clearPrivateTree()

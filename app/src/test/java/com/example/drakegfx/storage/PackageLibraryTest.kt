@@ -20,6 +20,22 @@ class PackageLibraryTest {
     private val a = "Art/android/model.unity3d"
     private val b = "Audio/android/music.bnk"
 
+    @Test fun rejectBadDownloadsBeforeSavingAndRetryAnotherSource() {
+        val valid = zip(a)
+        val digest = valid.inputStream().hashAndCopy()
+        assertThrows(IllegalArgumentException::class.java) {
+            library.importZip("changed", zip(b).inputStream(), noop, digest)
+        }
+        assertThrows(IOException::class.java) {
+            library.importZip("bad", "not a zip".byteInputStream(), noop)
+        }
+        assertTrue(library.list().isEmpty())
+        library.importZip("other", valid.inputStream(), noop, digest)
+        assertTrue(library.hasValid(digest))
+        library.delete(digest)
+        assertFalse(library.hasValid(digest))
+    }
+
     private fun zip(vararg paths: String): ByteArray {
         val bytes = ByteArrayOutputStream()
         ZipOutputStream(bytes).use { zip ->

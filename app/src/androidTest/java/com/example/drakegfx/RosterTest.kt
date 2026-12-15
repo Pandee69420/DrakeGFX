@@ -1,0 +1,82 @@
+package com.example.drakegfx
+
+import android.graphics.BitmapFactory
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Test
+
+class RosterTest {
+    @Test fun customLinksAreScopedPersistentAndRemovable() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val pair = Pairing("dyrroth", "851", "853")
+        val reverse = Pairing("dyrroth", "853", "851")
+        val bundled = Source("Fixture", "https://example.invalid/creator")
+        val custom = Source("Local", "https://example.invalid/script.zip", direct = true, custom = true)
+        val defaults = mapOf(pair.key to listOf(bundled))
+        val book = SourceBook(context)
+        book.load(defaults)
+        book.update(pair, custom, false)
+        try {
+            val reopened = SourceBook(context)
+            reopened.load(defaults)
+            assertEquals(listOf(custom, bundled), reopened.links.value[pair.key])
+            assertNull(reopened.links.value[reverse.key])
+            assertThrows(IllegalArgumentException::class.java) { reopened.update(pair, custom, false) }
+        } finally {
+            book.update(pair, custom, true)
+        }
+        assertEquals(defaults, book.links.value)
+        assertThrows(IllegalArgumentException::class.java) { Source("Local", "file:///test.zip") }
+    }
+
+    @Test fun everyPairingExistsAndDirectLinksHaveChecksums() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val heroes = assets.roster().associateBy { it.slug }
+        val sources = readSources(assets.open("sources.json").bufferedReader().use { it.readText() })
+        assertTrue(sources.getValue("dyrroth:851:853").size >= 2)
+        sources.forEach { (key, options) ->
+            val (hero, from, to) = key.split(':')
+            val skins = heroes.getValue(hero).skins
+            assertTrue(skins.any { it.id == from })
+            assertTrue(skins.drop(1).any { it.id == to })
+            assertNotEquals(from, to)
+            assertEquals(options.size, options.distinctBy { it.url }.size)
+            assertTrue(options.all { !it.direct || it.sha256 != null })
+        }
+    }
+
+    @Test fun favoritesPersistAndReplaceOnlyTheSameHero() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("test_picks", 0)
+        prefs.edit().clear().apply()
+        val first = Pairing("dyrroth", "851", "853")
+        val other = Pairing("aamon", "1091", "1094")
+        val second = Pairing("dyrroth", "853", "858")
+        val picks = Choices(prefs)
+        listOf(first, other, second).forEach(picks::toggle)
+        val reopened = Choices(prefs)
+        assertEquals(mapOf("dyrroth" to second, "aamon" to other), reopened.favorites.value)
+        reopened.toggle(second)
+        assertEquals(listOf(other), Choices(prefs).favorites.value.values.toList())
+    }
+
+    @Test fun offlineRosterHasUniqueSkinsAndReadableArt() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val heroes = assets.roster()
+        assertEquals(133, heroes.distinctBy { it.slug }.size)
+        assertEquals(1092, heroes.sumOf { it.skins.size })
+        val files = mutableSetOf<String>()
+        for (hero in heroes) {
+            assertTrue(hero.roles.isNotEmpty())
+            assertEquals("Default", hero.skins.first().label)
+            assertEquals(hero.skins.size, hero.skins.distinctBy { it.id }.size)
+            files.add(hero.banner)
+            files.addAll(hero.skins.map { it.image })
+        }
+        for (file in files) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            assets.open("roster/$file").use { BitmapFactory.decodeStream(it, null, bounds) }
+            assertTrue(file, bounds.outWidth > 0 && bounds.outHeight > 0)
+        }
+    }
+}

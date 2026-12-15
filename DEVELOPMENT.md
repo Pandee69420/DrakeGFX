@@ -1,5 +1,27 @@
 # DrakeGFX development
 
+## Multiple sources and Favorites · 16 December 2026
+
+Heroes, Favorites and Library are separate tabs. Each favorite records one starting skin and one target per hero. Choosing another pairing for the same hero replaces the old choice. Favorites work without a ZIP and persist independently of deleting, applying or restoring a package. SharedPreferences stores one value per hero. Bulk application and presets remain future work.
+
+The bundled `app/src/main/assets/sources.json` snapshot has 1,240 options for 1,035 pairings across 87 heroes. Of these, 172 pairings start from default and 863 start from alternate skins. 165 have alternatives. There are 1,146 distinct URLs because some creator articles list several starting skins. Matches use public release filenames, post titles and replacement labels. Ambiguous matches were omitted where identified. Labels, asset contents, game versions and link availability can still differ.
+
+- 270 public ZIP downloads across 18 heroes use [mawangtx GitHub releases](https://github.com/mawangtx?tab=repositories) and published SHA-256 digests. Downloads run on user request, check the digest before publication, then use the existing bounded ZIP validator and persistent library. Files are never automatically applied. Interrupted downloads need a retry.
+- 854 browser links were indexed from [Dapur Script](https://dapurscript.com/) and 116 options link to [Script MLBB](https://www.scriptmlbb.com/) articles. Browser pages keep the hosts' download workflows. Use the indicated replacement on article pages. A browser download is separate from the app and can be brought into Library with Import ZIP. No external files are hosted by DrakeGFX. Confirm permissions before redistributing content.
+- To add sources in the app, choose the exact pairing, tap Add source, enter a name and a public HTTPS URL, and select Direct ZIP only for a URL that serves archive bytes. Custom links are device-local and removable. Their checksums are computed locally, without independent publisher verification. For bundled sources, use a JSON array under each key of the form `heroSlug:startingId:targetId` (e.g. `dyrroth:851:853`). Each entry has `name`, `url` and for direct downloads a lowercase `sha256`. Do not commit secrets or signed temporary links. Changing bundled links requires rebuilding.
+
+Validation included the actual Dyrroth default to Orochi Chris GitHub download on the emulator. The published checksum matched, the app verified 57 resources, and both the favorite and saved status survived restart. The game was untouched. Only this download was exercised end to end.
+
+## Hero catalogue UI · 16 December 2026
+
+Heroes is the new start page. Role filters include Fighters and match secondary roles. Hero profiles summarize specialties, damage, attack style, lanes and region. Basic to skin uses the default appearance. Skin to skin lets the user select another starting appearance and preview a different target. Packages keeps existing management and testing controls separate. No download links have been supplied. Download stays disabled. Future authorized links should be keyed by hero slug, source appearance ID and target appearance ID.
+
+The offline snapshot includes 133 heroes and 1,092 appearances including defaults. Source data and images come from [MLBBDex](https://github.com/achedon12/mlbb/tree/f87524ba1b0af913142fd9f88c5251838326c019). To regenerate, run `python tools/catalogue.py build/dex.zip` with the [pinned source archive](https://codeload.github.com/achedon12/mlbb/zip/f87524ba1b0af913142fd9f88c5251838326c019). The importer maps defaults by ID, uses portraits and fills twelve missing previews from corresponding illustrations. Hero descriptions are generated from factual attributes. The community snapshot may differ from specific game builds.
+
+Data adapted from [Mobile Legends Wiki](https://mobilelegends.fandom.com) under CC BY-SA via MLBBDex. Upstream notices are bundled with the assets. Moonton retains artwork rights. Check redistribution permissions before public release.
+
+Debug build and 16 JVM tests passed. Three Android tests passed on the existing emulator including checks for all image headers. Verified search, details and skin previews in portrait and landscape. Lint found two dependency notices and no errors. The physical tablet was left unchanged.
+
 ## Selective conflict handling · 16 December 2026
 
 The user confirmed the revised Dyrroth restoration on the tablet. Conflict review now supersedes the original blanket rejection. Sandbox and game operations show a warning before publishing changes. Users can cancel or skip the listed conflicts. An entirely conflicting archive remains blocked. Only accepted paths are backed up and managed. Skipped files remain with their first owner and are never automatically reassigned. Restore and reapply the partial skin to include newly available paths.

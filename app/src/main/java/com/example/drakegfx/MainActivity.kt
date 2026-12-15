@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
-            DrakeGFXTheme { LibraryScreen(model) }
+            DrakeGFXTheme { DrakeApp(model) }
         }
     }
 

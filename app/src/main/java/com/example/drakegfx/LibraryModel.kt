@@ -12,6 +12,8 @@ import com.example.drakegfx.storage.GameAssets
 import com.example.drakegfx.storage.AssetConflict
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
+import com.example.drakegfx.storage.downloadZip
+import com.example.drakegfx.storage.hashAndCopy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,9 @@ internal data class LibraryState(
 
 internal class LibraryModel(application: Application) : AndroidViewModel(application) {
     val connection = ShizukuConnection(application.packageManager)
+    val choices = Choices(application.getSharedPreferences("favorites", 0))
+    val book = SourceBook(application)
+    private val downloads = application.getSharedPreferences("downloads", 0)
     private val resolver = application.contentResolver
     private val library = PackageLibrary(application.noBackupFilesDir.resolve("drake"))
     private val preferences = application.getSharedPreferences("targets", 0)
@@ -43,9 +48,32 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     init {
         execute("Reading library") { emptyList() }
+        viewModelScope.launch(Dispatchers.IO) {
+            book.load(application.assets.open("sources.json").bufferedReader().use { readSources(it.readText()) })
+        }
     }
 
     override fun onCleared() = connection.close()
+
+    fun savedId(source: Source): String? = source.sha256 ?:
+        downloads.getString(source.url.byteInputStream().use { it.hashAndCopy() }, null)
+
+    fun download(label: String, source: Source) = execute("Download") { progress ->
+        require(source.direct)
+        val cached = savedId(source)
+        if (cached != null && library.hasValid(cached)) {
+            listOf("Already saved • reused the existing ZIP")
+        } else {
+            downloadZip(source.url, progress) { stream ->
+                library.importZip("$label · ${source.name}.zip", stream, progress, source.sha256) { id ->
+                    if (source.sha256 == null) {
+                        val key = source.url.byteInputStream().use { it.hashAndCopy() }
+                        downloads.edit { putString(key, id) }
+                    }
+                }
+            }
+        }
+    }
 
     fun importZip(uri: Uri) = execute("Import") { progress ->
         require(uri.scheme == "content") { "Select a ZIP from the document picker" }
@@ -104,7 +132,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
             synchronized(writer) {
                 try {
                     val results = action { index, total, path ->
-                        state.update { it.copy(progress = index.toFloat() / total, path = path) }
+                        state.update { it.copy(progress = if (total > 0) index.toFloat() / total else null, path = path) }
                     }
                     state.value = LibraryState(library.list(game), name, report = results, target = game,
                         recovery = game != null && library.transactions(game).needsRecovery)

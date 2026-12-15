@@ -201,7 +201,7 @@ internal fun LibraryScreen(model: LibraryModel) {
 }
 
 @Composable
-private fun Brand(target: Game?) {
+internal fun Brand(target: Game?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(32.dp)) {
             val w = size.width
