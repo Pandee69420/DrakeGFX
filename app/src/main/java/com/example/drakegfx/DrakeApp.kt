@@ -188,14 +188,14 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
                 HorizontalDivider(color = Panel, modifier = Modifier.padding(vertical = 6.dp))
                 Text("Skins", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Choice("Basic to skin", !custom && !picking && source == base) { custom = false; sourceId = base.id; picking = false }
+                    Choice("Default to skin", !custom && !picking && source == base) { custom = false; sourceId = base.id; picking = false }
                     Choice("Skin to skin", !custom && (picking || source != base)) { custom = false; picking = true }
                     Choice("Custom", custom) { picking = false; custom = true }
                 }
                 if (custom) CustomSkins(hero, model)
                 else if (picking) Text("Choose your starting skin", color = Lime)
                 else {
-                    Text("Starting skin  •  ${source.name}", color = Iris)
+                    Text("Starting skin  •  ${source.startingName}", color = Iris)
                     Text("Choose a skin to see sources or save a favorite. ↓ shows the source count.", color = Muted)
                 }
             }

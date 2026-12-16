@@ -55,7 +55,7 @@ internal fun FavoritesPage(
                 GalleryTile(target.image, target.name, hero.name, true, links[key].orEmpty().size) {
                     preview = hero.slug
                 }
-                Text(source?.let { "From ${it.name}" } ?: "Custom", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(source?.let { "From ${it.startingName}" } ?: "Custom", color = Muted, style = MaterialTheme.typography.bodySmall)
                 SkinActions(model, item, item.saved(ui.skins), allowDelete = false)
             }
         }
@@ -98,7 +98,7 @@ internal fun SkinPreview(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(to.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("${from.name}  →  ${to.name}", color = Muted)
+                    Text("${from.startingName}  →  ${to.name}", color = Muted)
                     Artwork(to.image, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp))
                         .background(Ink), ContentScale.Fit)
                     DestinationPicker(model)

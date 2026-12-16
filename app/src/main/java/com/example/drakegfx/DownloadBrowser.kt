@@ -22,6 +22,10 @@ internal fun webAddress(raw: String?): URI? = runCatching {
     URI(raw).takeIf { it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && '\\' !in raw }
 }.getOrNull()
 
+internal fun isSFileHost(host: String) = listOf("sfile.co", "sfile.mobi").any {
+    host.equals(it, true) || host.endsWith(".$it", true)
+}
+
 internal fun zipCandidate(name: String, type: String?): Boolean =
     name.endsWith(".zip", true) || type?.substringBefore(';')?.lowercase() in
         setOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -50,7 +54,9 @@ internal fun DownloadBrowser(
                     TextButton({ browser?.reload() }) { Text("Reload") }
                     TextButton(close) { Text("Close") }
                 }
-                Text(notice ?: "$label • Choose the matching ZIP on this page.",
+                val hint = if (isSFileHost(source.host)) "Long-press the download button after the countdown."
+                    else "Choose the matching ZIP on this page."
+                Text(notice ?: "$label • $hint",
                     Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     color = if (notice == null) Muted else MaterialTheme.colorScheme.error)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -63,15 +69,29 @@ internal fun DownloadBrowser(
                             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             javaScriptEnabled = true
                             javaScriptCanOpenWindowsAutomatically = false
+                            // Reject new windows instead of replacing the SFile page with a popup.
+                            setSupportMultipleWindows(isSFileHost(source.host))
                             domStorageEnabled = true
                             safeBrowsingEnabled = true
                         }
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                         webViewClient = object : WebViewClient() {
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                // Keep third-party ad frames and scripts out of the SFile download flow.
+                                if (isSFileHost(source.host) && !isSFileHost(request.url.host.orEmpty())) {
+                                    return WebResourceResponse("text/plain", "UTF-8", null)
+                                }
+                                return null
+                            }
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                val blocked = webAddress(request.url.toString()) == null
-                                if (blocked && request.isForMainFrame) notice = "Only HTTPS pages are supported."
-                                return blocked
+                                val uri = webAddress(request.url.toString())
+                                if (request.isForMainFrame && isSFileHost(source.host) &&
+                                    (uri == null || !isSFileHost(uri.host))) {
+                                    notice = "Blocked ${uri?.host ?: "an external link"}. Long-press the SFile download button to open its link."
+                                    return true
+                                }
+                                if (uri == null && request.isForMainFrame) notice = "Only HTTPS pages are supported."
+                                return uri == null
                             }
                             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                                 domain = webAddress(url)?.host ?: source.host
@@ -90,14 +110,24 @@ internal fun DownloadBrowser(
                         }
                         setDownloadListener { address, agent, disposition, mime, length ->
                             loading = false
-                            val name = URLUtil.guessFileName(address, disposition, mime)
+                            val name = URLUtil.guessFileName(address, disposition, mime).substringBefore("&k=")
                             val uri = webAddress(address)
-                            if (uri == null || !zipCandidate(name, mime) || length > 192L * 1024 * 1024) {
+                            if (uri == null || (isSFileHost(source.host) && !isSFileHost(uri.host)) ||
+                                !zipCandidate(name, mime) || length > 192L * 1024 * 1024) {
                                 notice = "Choose an HTTPS ZIP download up to 192 MiB."
                             } else if (pending == null) {
                                 val ref = webAddress(url)?.let { "https://${it.rawAuthority}/" }
                                 pending = name to BrowserRequest(address, agent ?: settings.userAgentString, ref,
                                     CookieManager.getInstance().getCookie(address))
+                            }
+                        }
+                        if (isSFileHost(source.host)) {
+                            setOnLongClickListener {
+                                val link = webAddress(hitTestResult.extra)
+                                if (link != null && isSFileHost(link.host) && link.fragment == null) {
+                                    loadUrl(link.toString())
+                                    true
+                                } else false
                             }
                         }
                         loadUrl(source.url)

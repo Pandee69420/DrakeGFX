@@ -34,6 +34,13 @@ class RosterTest {
         val heroes = assets.roster().associateBy { it.slug }
         val sources = readSources(assets.open("sources.json").bufferedReader().use { it.readText() })
         assertTrue(sources.getValue("dyrroth:851:853").size >= 2)
+        val sfile = sources.mapValues { (_, options) ->
+            options.filter { it.name.startsWith("SFile · Script Skin MLBB") }
+        }
+        assertTrue(sfile.getValue("dyrroth:851:853").single().name.contains("Default", ignoreCase = true))
+        assertTrue(sfile.getValue("dyrroth:852:853").single().name.contains("Basic", ignoreCase = true))
+        assertTrue(sfile.values.all { it.size <= 1 })
+        assertTrue(sfile.values.flatten().all { !it.direct && it.host == "sfile.co" })
         sources.forEach { (key, options) ->
             val (hero, from, to) = key.split(':')
             val skins = heroes.getValue(hero).skins
@@ -65,10 +72,14 @@ class RosterTest {
         val heroes = assets.roster()
         assertEquals(133, heroes.distinctBy { it.slug }.size)
         assertEquals(1092, heroes.sumOf { it.skins.size })
+        val dyrroth = heroes.single { it.slug == "dyrroth" }.skins
+        assertEquals("Default · Prince of the Abyss", dyrroth.single { it.id == "851" }.startingName)
+        assertEquals("Basic · Scalebore", dyrroth.single { it.id == "852" }.startingName)
         val files = mutableSetOf<String>()
         for (hero in heroes) {
             assertTrue(hero.roles.isNotEmpty())
             assertEquals("Default", hero.skins.first().label)
+            assertTrue(hero.skins.drop(1).none { it.label == "Default" || it.label == "Common" })
             assertEquals(hero.skins.size, hero.skins.distinctBy { it.id }.size)
             files.add(hero.banner)
             files.addAll(hero.skins.map { it.image })

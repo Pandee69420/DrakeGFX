@@ -1,5 +1,15 @@
 # DrakeGFX development
 
+## Default and Basic skins
+
+Default to skin starts with the hero’s original appearance. Skin to skin includes Basic skins, displayed from the roster’s Common tier. The distinction follows the starting skin into previews, Favorites and new download labels. Skin IDs, saved ZIPs and favorites are unchanged.
+
+## Script Skin MLBB on SFile
+
+The [public listing](https://sfile.co/user/714766/files) contained 5,448 entries across 218 pages, including 5,374 ZIPs. The importer added 1,996 browser links covering 120 heroes and 1,067 previously unsupported pairings. It selects the first matching upload in listing order for each pairing, ignores ambiguous tiers and keeps existing sources. Filename matches do not verify the contents.
+
+Run `python tools/sfile.py --fetch` to cache listings under build and inspect sfile-unmatched.txt. Run `python tools/sfile.py --write` to regenerate sources.json from the cache. Run `python -B -m unittest discover -s tools` to check the mappings. On emulator-5554, Aamon showed Default for Duke of Shards and Basic for Night’s Edge. The 27.23 MB SFile ZIP for Default to Vessel of Deceit downloaded, validated and linked successfully. The test copy was removed without applying it. SFile showed unrelated advertising, so DrakeGFX restricts SFile browser requests to sfile.co, sfile.mobi and their subdomains. Long-press the file link after the countdown if tapping opens a popup. No game compatibility test was performed.
+
 ## Hero-linked downloads and injection · 16 December 2026
 
 The Inject all count includes downloaded favorites even when already applied. Missing direct downloads still run automatically. Favorites omits the routine game reminder while retaining access and recovery warnings. A regression test covers seven favorites with two applied downloads and an unrelated ZIP.
@@ -29,7 +39,7 @@ Validation included the actual Dyrroth default to Orochi Chris GitHub download o
 
 ## Hero catalogue UI · 16 December 2026
 
-Heroes is the new start page. Role filters include Fighters and match secondary roles. Hero profiles summarize specialties, damage, attack style, lanes and region. Basic to skin uses the default appearance. Skin to skin lets the user select another starting appearance and preview a different target. Packages keeps existing management and testing controls separate. No download links have been supplied. Download stays disabled. Future authorized links should be keyed by hero slug, source appearance ID and target appearance ID.
+Heroes is the new start page. Role filters include Fighters and match secondary roles. Hero profiles summarize specialties, damage, attack style, lanes and region. Default to skin uses the default appearance. Skin to skin lets the user select another starting appearance and preview a different target. Packages keeps existing management and testing controls separate. No download links have been supplied. Download stays disabled. Future authorized links should be keyed by hero slug, source appearance ID and target appearance ID.
 
 The offline snapshot includes 133 heroes and 1,092 appearances including defaults. Source data and images come from [MLBBDex](https://github.com/achedon12/mlbb/tree/f87524ba1b0af913142fd9f88c5251838326c019). To regenerate, run `python tools/catalogue.py build/dex.zip` with the [pinned source archive](https://codeload.github.com/achedon12/mlbb/zip/f87524ba1b0af913142fd9f88c5251838326c019). The importer maps defaults by ID, uses portraits and fills twelve missing previews from corresponding illustrations. Hero descriptions are generated from factual attributes. The community snapshot may differ from specific game builds.
 

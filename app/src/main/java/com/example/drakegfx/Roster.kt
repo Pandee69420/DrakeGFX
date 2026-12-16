@@ -17,7 +17,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class Look(val id: String, val name: String, val label: String, val image: String)
+internal data class Look(val id: String, val name: String, val label: String, val image: String) {
+    val startingName get() = when (label) {
+        "Default", "Basic" -> "$label · $name"
+        else -> name
+    }
+}
 internal data class Hero(
     val slug: String, val name: String, val title: String, val roles: List<String>,
     val profile: String, val lanes: String, val banner: String, val skins: List<Look>
@@ -45,8 +50,12 @@ internal fun AssetManager.roster(): List<Hero> {
         val looks = row.getJSONArray("skins")
         val skins = List(looks.length()) { i ->
             val s = looks.getJSONObject(i)
-            Look(s.getString("id"), s.getString("name"), if (i == 0) "Default"
-                else s.getString("label").ifBlank { "Skin" }, s.getString("image"))
+            val label = when {
+                i == 0 -> "Default"
+                s.getString("label") == "Common" -> "Basic"
+                else -> s.getString("label").ifBlank { "Skin" }
+            }
+            Look(s.getString("id"), s.getString("name"), label, s.getString("image"))
         }
         val name = row.getString("name")
         val attack = row.getString("attackType")

@@ -75,7 +75,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     fun selection(hero: Hero, from: Look, to: Look): Selection {
         val pair = Pairing(hero.slug, from.id, to.id)
         val options = book.links.value[pair.key].orEmpty()
-        return Selection(pair, "${hero.name} · ${from.name} → ${to.name}", options)
+        return Selection(pair, "${hero.name} · ${from.startingName} → ${to.name}", options)
     }
 
     private fun save(

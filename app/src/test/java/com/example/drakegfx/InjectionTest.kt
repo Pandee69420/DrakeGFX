@@ -94,6 +94,13 @@ class InjectionTest {
         assertEquals(plan.steps, prepare(request).steps)
     }
 
+    @Test fun sfileNavigationChecksDomainBoundaries() {
+        assertTrue(isSFileHost("sfile.co"))
+        assertTrue(isSFileHost("www.sfile.mobi"))
+        assertFalse(isSFileHost("sfile.co.example.org"))
+        assertFalse(isSFileHost("notsfile.co"))
+    }
+
     @Test fun browserRejectsLocalFilesAndNonZipPages() {
         listOf("file:///sdcard/test.zip", "http://example.org", "https://user@example.org",
             "javascript:alert(1)", "content://test").forEach { assertNull(webAddress(it)) }
