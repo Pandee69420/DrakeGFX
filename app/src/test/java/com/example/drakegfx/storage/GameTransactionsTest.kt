@@ -200,9 +200,14 @@ class GameTransactionsTest {
             val third = skins.getValue("Selena").id
             library.applyGame(first, game.edition, game, noop)
             library.applyGame(second, game.edition, game, noop)
-            assertThrows(IllegalArgumentException::class.java) {
-                library.applyGame(third, game.edition, game, noop)
-            }
+            val shared = listOf("Art/android/h/heroshow_ip03_add.unity3d",
+                "AstcInPack/UI/android/Atlas_Hero_Head.unity3d", "UI/android/Atlas_Hero_Head.unity3d")
+            val before = shared.map { game.root.resolve(it).sha256() }
+            val result = library.applyGame(third, game.edition, game, noop)
+            assertEquals(3, result.count { it.startsWith("Skipped conflict") })
+            assertEquals(before, shared.map { game.root.resolve(it).sha256() })
+            assertEquals(203, tx.restore(third, game, noop).size)
+            assertEquals(before, shared.map { game.root.resolve(it).sha256() })
             assertEquals(67, tx.restore(first, game, noop).size)
             library.applyGame(third, game.edition, game, noop)
             assertEquals(260, tx.restore(null, game, noop).size)

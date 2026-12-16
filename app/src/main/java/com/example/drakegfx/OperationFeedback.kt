@@ -19,11 +19,11 @@ internal fun LibraryState.successMessage(): String = when (operation) {
     "Assign" -> "Skin assigned"
     "Download" -> "Skin downloaded"
     "Recovery" -> "Files recovered"
-    "Apply" -> "Skin applied"
+    "Apply" -> if (report.all { it.startsWith("Skipped conflict  ") }) "No changes needed" else "Skin applied"
     "Inject" -> {
         val count = report.takeWhile { it != "File details" }.count { it.startsWith("Injected •") }
         when (count) {
-            0 -> "Already applied"
+            0 -> if (report.any { it.startsWith("Already shared •") }) "No changes needed" else "Already applied"
             1 -> "Skin applied"
             else -> "$count skins applied"
         }
@@ -36,7 +36,7 @@ internal fun LibraryState.attention(): List<String> {
     val warnings = report.filter { it.startsWith("Cleanup pending") }
     if (operation != "Inject") return warnings
     return warnings + report.takeWhile { it != "File details" }.filterNot {
-        it.startsWith("Injected •") || it.startsWith("Already applied •")
+        it.startsWith("Injected •") || it.startsWith("Already applied •") || it.startsWith("Already shared •")
     }.map { if (it.startsWith("All files conflict")) it.substringBefore('\n') else it }
 }
 

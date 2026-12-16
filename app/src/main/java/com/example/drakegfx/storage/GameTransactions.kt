@@ -66,12 +66,13 @@ internal class GameTransactions(private val root: File) {
     }
 
     fun apply(id: String, archive: SkinArchive, game: GameAssets, progress: Progress,
-              approved: List<String> = emptyList()): List<String> {
+              approved: List<String>? = null): List<String> {
         check(!needsRecovery) { "Recover the interrupted operation first" }
         val saved = activeIds()
         require(packageId.matches(id) && id !in saved) { "Already applied" }
         val owned = saved.flatMap { records(active.resolve(it)) }
-        val assets = archive.available(id, owned.map { it.path }, approved)
+        val (assets, skipped) = archive.available(id, owned.map { it.path }, approved)
+        if (assets.isEmpty()) return skipped
         staging.ensureDirectory().resolve("ids").writeText(id)
         val lines = assets.mapIndexed { index, asset ->
             progress(index, assets.size * 2, "Backup • ${asset.path}")
@@ -85,7 +86,7 @@ internal class GameTransactions(private val root: File) {
         manifest.writeText(lines.joinToString("\n"))
         staging.resolve("checksum").writeText(manifest.sha256())
         records(staging).forEach { it.verify() }
-        return publish(game, progress, applying = true)
+        return skipped + publish(game, progress, applying = true)
     }
 
     fun restore(id: String?, game: GameAssets, progress: Progress): List<String> {

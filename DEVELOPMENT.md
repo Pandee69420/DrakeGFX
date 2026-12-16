@@ -1,5 +1,13 @@
 # DrakeGFX development
 
+## Launcher icon
+
+The header and standard, round and monochrome launcher icons share the DrakeGFX vector mark. The debug APK built successfully and the lime mark on the dark background was verified in the emulator app drawer.
+
+## Shared skin files
+
+When two skins include the same file at `Art/android/h/heroshow_ip03_add.unity3d`, `AstcInPack/UI/android/Atlas_Hero_Head.unity3d` or `UI/android/Atlas_Hero_Head.unity3d`, the first applied skin keeps ownership. Later skins skip these exact paths without prompting. Matching ignores case. All other overlaps require review, including file/directory collisions. Details retain the skipped paths. Restoring the original owner restores its backup without transferring ownership to another skin.
+
 ## Everyday use
 
 Routine successes use brief confirmations. Slow actions show progress, and errors, skipped skins, conflicts and recovery still get explicit attention. Settings offers file details for the last non-delete action until another operation runs. Library uses catalogue artwork and names with optional technical details. The sandbox backup fixture is no longer accessible from the app. Automatic backups, recovery and restore are unchanged.

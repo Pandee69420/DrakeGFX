@@ -1,7 +1,7 @@
 package com.example.drakegfx
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,10 +111,10 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item {
                         Text(if (remaining == 0) "All files conflict. Nothing can be applied."
-                            else "${conflict.paths.size} of ${conflict.total} files conflict with applied skins. Skipping them keeps the existing files. Some visuals or sounds may be missing or incorrect.")
+                            else "${conflict.blocked.review.size} files need review. Skipping them keeps the existing files. Some visuals or sounds may be missing or incorrect.")
                     }
                     item { TextButton({ details = !details }) { Text(if (details) "Hide files" else "Show files") } }
-                    if (details) items(conflict.paths) { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (details) items(conflict.blocked.review) { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             dismissButton = { TextButton(model::cancelConflict) { Text("Cancel") } },
@@ -156,24 +156,7 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
 @Composable
 internal fun Brand(target: Game?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(32.dp)) {
-            val w = size.width
-            drawPath(Path().apply {
-                moveTo(0.12f*w, 0.09f*w)
-                lineTo(0.77f*w, 0.09f*w)
-                lineTo(w, 0.44f*w)
-                lineTo(0.57f*w, 0.91f*w)
-                lineTo(0f, 0.91f*w)
-                lineTo(0.22f*w, 0.43f*w)
-                lineTo(0.49f*w, 0.43f*w)
-                lineTo(0.38f*w, 0.68f*w)
-                lineTo(0.49f*w, 0.68f*w)
-                lineTo(0.72f*w, 0.43f*w)
-                lineTo(0.64f*w, 0.31f*w)
-                lineTo(0.26f*w, 0.31f*w)
-                close()
-            }, Lime)
-        }
+        Image(painterResource(R.drawable.drake_mark), contentDescription = null, modifier = Modifier.size(32.dp))
         Spacer(Modifier.width(8.dp))
         Text("Drake", fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Text("GFX", color = Lime, fontWeight = FontWeight.Bold, fontSize = 22.sp)
@@ -256,8 +239,8 @@ private fun SkinCard(
             }
         }
         if (skin.pairings.isEmpty()) Text("Choose a hero and open Custom to assign this skin.", color = Muted)
-        if (skin.skipped > 0) Text("Skipped ${skin.skipped} shared files", color = Iris)
         if (expanded) {
+            if (skin.skipped > 0) Text("Skipped ${skin.skipped} shared files", color = Muted)
             Text(skin.name, style = MaterialTheme.typography.bodySmall)
             Text("${skin.count} files · ${skin.id.take(8)}", color = Muted)
             if (skin.pairings.size > 1) Text("Shared by ${skin.pairings.size} entries", color = Muted)

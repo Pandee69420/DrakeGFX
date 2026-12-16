@@ -65,15 +65,33 @@ class InjectionTest {
     private fun prepare(vararg items: Selection) =
         injector.prepare(items.toList(), progress) { _, _, _ -> error("unexpected fetch") }
 
+    @Test fun sharedBackgroundNeedsNoReviewAndNeverOwnsTheSameFileTwice() {
+        val shared = "h/heroshow_ip03_add"
+        save(a, shared, "a")
+        val second = save(b, shared.uppercase(), "b")
+        val plan = prepare(a, b)
+        assertTrue(plan.warnings.isEmpty())
+        val results = injector.run(plan, null, progress)
+        assertTrue(LibraryState(operation = "Inject", report = results).attention().isEmpty())
+        assertEquals(1, library.restore(second, progress).size)
+        assertEquals(1, prepare(b).steps.single().blocked.paths.size)
+        assertTrue(prepare(b).warnings.isEmpty())
+        val only = Selection(Pairing("c", "1", "2"), "Shared only")
+        val id = save(only, shared)
+        assertTrue(prepare(only).steps.isEmpty())
+        assertTrue(library.apply(id, progress).single().startsWith("Skipped conflict"))
+        assertFalse(only.saved(library.list())!!.applied)
+    }
+
     @Test fun bulkChecksBeforeWritingAndRestoresIndependently() {
-        val first = save(a, "shared", "a")
-        save(b, "shared", "b")
+        val first = save(a, "shared", "h/heroshow_ip03_add", "a")
+        save(b, "shared", "h/heroshow_ip03_add", "b")
         val plan = prepare(a, b)
         assertEquals(listOf("Art/android/shared.unity3d"), plan.warnings.single().conflicts)
         assertTrue(library.list().none { it.applied })
         injector.run(plan, null, progress)
         assertTrue(library.list().all { it.applied })
-        assertEquals(1, b.saved(library.list())?.skipped)
+        assertEquals(2, b.saved(library.list())?.skipped)
         assertTrue(prepare(a, b).steps.isEmpty())
         library.restore(first, progress)
         assertTrue(b.saved(library.list())!!.applied)

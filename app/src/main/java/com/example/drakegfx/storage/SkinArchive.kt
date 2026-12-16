@@ -72,18 +72,39 @@ internal fun overlaps(left: String, right: String): Boolean {
 
 internal data class Asset(val path: String, val entry: ZipEntry)
 
-internal class AssetConflict(val id: String, val total: Int, val paths: List<String>) :
-    IllegalArgumentException("Conflicts with applied files\n" + paths.joinToString("\n"))
+private val sharedAssets = setOf(
+    "art/android/h/heroshow_ip03_add.unity3d",
+    "astcinpack/ui/android/atlas_hero_head.unity3d",
+    "ui/android/atlas_hero_head.unity3d"
+)
 
-internal fun SkinArchive.available(id: String, owned: List<String>, approved: List<String>): List<Asset> {
-    val all = plan()
-    val (blocked, allowed) = all.partition { asset -> owned.any { overlaps(asset.path, it) } }
-    val paths = blocked.map { it.path }
-    if (paths.isNotEmpty() && (paths != approved || allowed.isEmpty())) {
-        throw AssetConflict(id, all.size, paths)
+internal data class Conflicts(val paths: List<String>, val review: List<String>)
+
+/** Only exact file collisions are routine. File/directory overlaps always need review. */
+internal fun conflicts(paths: List<String>, owned: List<String>): Conflicts {
+    val blocked = paths.filter { path -> owned.any { overlaps(path, it) } }
+    val review = blocked.filterNot { path ->
+        path.lowercase() in sharedAssets && owned.any { path.equals(it, ignoreCase = true) }
     }
-    require(paths == approved) { "Conflicts changed. Review the selection again." }
-    return allowed
+    return Conflicts(blocked, review)
+}
+
+internal class AssetConflict(val id: String, val total: Int, val blocked: Conflicts) :
+    IllegalArgumentException("Conflicts with applied files\n" + blocked.review.joinToString("\n")) {
+    val paths get() = blocked.paths
+}
+
+// A null approval is a fresh Library action. Recheck any previously planned skip list in full.
+internal fun SkinArchive.available(id: String, owned: List<String>, approved: List<String>?): Pair<List<Asset>, List<String>> {
+    val all = plan()
+    val blocked = conflicts(all.map { it.path }, owned)
+    val paths = blocked.paths
+    if (blocked.review.isNotEmpty() && (paths != approved || paths.size == all.size)) {
+        throw AssetConflict(id, all.size, blocked)
+    }
+    require(approved == null || paths == approved) { "Conflicts changed. Review the selection again." }
+    val skipped = paths.toSet()
+    return all.filterNot { it.path in skipped } to paths.map { "Skipped conflict  $it" }
 }
 
 /** Reads only central-directory entries. Never interprets links, permissions or executable metadata. */

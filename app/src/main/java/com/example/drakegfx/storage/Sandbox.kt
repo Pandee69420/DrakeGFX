@@ -96,12 +96,13 @@ internal class Sandbox(private val root: File) {
     }
 
     fun apply(id: String, archive: SkinArchive, progress: Progress,
-              approved: List<String> = emptyList()): List<String> {
+              approved: List<String>? = null): List<String> {
         val owned = active()
         require(packageId.matches(id) && id !in owned) { "Already applied" }
         val existing = owned.flatMap { changes(it) }
-        val assets = archive.available(id, existing.map { it.path }, approved)
-        return transaction { stage ->
+        val (assets, skipped) = archive.available(id, existing.map { it.path }, approved)
+        if (assets.isEmpty()) return skipped
+        return skipped + transaction { stage ->
             val record = stage.resolve("records/$id").ensureDirectory()
             val manifest = assets.mapIndexed { index, asset ->
                 val path = asset.path

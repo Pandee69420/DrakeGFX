@@ -5,7 +5,8 @@ import com.example.drakegfx.storage.GameAssets
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
-import com.example.drakegfx.storage.overlaps
+import com.example.drakegfx.storage.Conflicts
+import com.example.drakegfx.storage.conflicts
 
 internal data class Selection(
     val pair: Pairing, val label: String, val options: List<Source> = emptyList()
@@ -15,7 +16,9 @@ internal data class Selection(
 
 internal fun List<Selection>.downloadedCount(skins: List<LocalSkin>) = count { it.saved(skins) != null }
 
-internal data class InjectionStep(val label: String, val id: String, val conflicts: List<String>)
+internal data class InjectionStep(val label: String, val id: String, val blocked: Conflicts) {
+    val conflicts get() = blocked.review
+}
 internal data class InjectionPlan(
     val target: Game?, val steps: List<InjectionStep>, val notes: List<String>
 ) {
@@ -71,9 +74,11 @@ internal class Injection(private val library: PackageLibrary, private val target
                 notes += "Skipped • $label\n${e.message}"
                 continue
             }
-            val (blocked, available) = paths.partition { path -> reserved.any { overlaps(it, path) } }
+            val blocked = conflicts(paths, reserved)
+            val available = paths - blocked.paths.toSet()
             if (available.isEmpty()) {
-                notes += "All files conflict • $label\n${blocked.joinToString("\n")}"
+                notes += if (blocked.review.isEmpty()) "Already shared • $label"
+                    else "All files conflict • $label\n${blocked.review.joinToString("\n")}"
                 continue
             }
             steps += InjectionStep(label, id, blocked)
@@ -94,9 +99,10 @@ internal class Injection(private val library: PackageLibrary, private val target
                     "Injecting ${index + 1}/${plan.steps.size} • ${step.label}\n$file")
             }
             try {
-                val files = if (target == null) library.apply(step.id, report, step.conflicts)
-                    else library.applyGame(step.id, target, checkNotNull(game), report, step.conflicts)
-                val skipped = step.conflicts.size
+                val paths = step.blocked.paths
+                val files = if (target == null) library.apply(step.id, report, paths)
+                    else library.applyGame(step.id, target, checkNotNull(game), report, paths)
+                val skipped = paths.size
                 results += "Injected • ${step.label}\n${files.size - skipped} files • $skipped skipped"
                 details += step.label
                 details += files

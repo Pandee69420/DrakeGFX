@@ -163,7 +163,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     fun cancelConflict() = state.update { it.copy(conflict = null) }
 
-    fun apply(id: String, approved: List<String> = emptyList()) = execute("Apply") { progress ->
+    fun apply(id: String, approved: List<String>? = null) = execute("Apply") { progress ->
         check(library.list().any { it.id == id && it.pairings.isNotEmpty() }) { "Assign a hero first" }
         val game = state.value.target
         if (game == null) library.apply(id, progress, approved)

@@ -143,17 +143,12 @@ internal class PackageLibrary(private val root: File) {
 
     fun seed(id: String) = openVerified(id).use { sandbox.seed(it.plan().first().path) }
 
-    fun apply(id: String, progress: Progress, approved: List<String> = emptyList()) =
+    fun apply(id: String, progress: Progress, approved: List<String>? = null) =
         openVerified(id).use { archive -> sandbox.apply(id, archive, progress, approved) }
-            .withSkipped(approved)
 
     fun applyGame(id: String, game: Game, assets: GameAssets, progress: Progress,
-                  approved: List<String> = emptyList()) =
+                  approved: List<String>? = null) =
         openVerified(id).use { transactions(game).apply(id, it, assets, progress, approved) }
-            .withSkipped(approved)
-
-    private fun List<String>.withSkipped(paths: List<String>) =
-        paths.map { "Skipped conflict  $it" } + this
 
     fun restore(id: String?, progress: Progress) = sandbox.restore(id, progress)
 }
