@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -22,15 +21,20 @@ import com.example.drakegfx.ui.theme.*
 
 @Composable
 internal fun FavoritesPage(
-    heroes: List<Hero>, favorites: Map<String, Pairing>, model: LibraryModel, library: () -> Unit
+    heroes: List<Hero>, favorites: Map<String, Pairing>, model: LibraryModel
 ) {
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
     val links by model.book.links.collectAsState()
+    val ui by model.ui.collectAsState()
     val saved = heroes.mapNotNull { hero ->
         val pair = favorites[hero.slug] ?: return@mapNotNull null
+        if (pair.from == "custom") {
+            val skin = ui.skins.find { pair.key in it.pairings } ?: return@mapNotNull null
+            return@mapNotNull Triple(hero, hero.custom(skin), Look(skin.id, skin.name, "Custom", hero.skins.first().image))
+        }
         val source = hero.skins.find { it.id == pair.from } ?: return@mapNotNull null
         val target = hero.skins.find { it.id == pair.to } ?: return@mapNotNull null
-        Triple(hero, source, target)
+        Triple(hero, model.selection(hero, source, target), target)
     }
     LazyVerticalGrid(GridCells.Adaptive(154.dp), Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -38,29 +42,38 @@ internal fun FavoritesPage(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Favorites", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                DestinationPicker(model, showGameReminder = false)
+                InjectAll(model, saved.map { it.second })
                 Text(if (saved.isEmpty()) "Open a skin under Heroes and tap ☆ Favorite. You can save one choice per hero, even without a download."
                      else "One choice per hero. Tap a favorite to view its sources or remove it.", color = Muted)
             }
         }
-        items(saved, key = { it.first.slug }) { (hero, source, target) ->
-            val key = Pairing(hero.slug, source.id, target.id).key
+        items(saved, key = { it.first.slug }) { (hero, item, target) ->
+            val key = item.pair.key
+            val source = hero.skins.find { it.id == item.pair.from }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 GalleryTile(target.image, target.name, hero.name, true, links[key].orEmpty().size) {
                     preview = hero.slug
                 }
-                Text("From ${source.name}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text(source?.let { "From ${it.name}" } ?: "Custom", color = Muted, style = MaterialTheme.typography.bodySmall)
+                SkinActions(model, item, item.saved(ui.skins), allowDelete = false)
             }
         }
     }
-    saved.find { it.first.slug == preview }?.let { (hero, source, target) ->
-        SkinPreview(hero, source, target, model, library) { preview = null }
+    saved.find { it.first.slug == preview }?.let { (hero, item, target) ->
+        val source = hero.skins.find { it.id == item.pair.from }
+        if (source != null) SkinPreview(hero, source, target, model) { preview = null }
+        else AlertDialog(onDismissRequest = { preview = null }, title = { Text(hero.name) },
+            text = { Text(target.name) },
+            confirmButton = { TextButton({ model.choices.toggle(item.pair); preview = null }) { Text("Remove favorite") } },
+            dismissButton = { TextButton({ preview = null }) { Text("Close") } })
     }
 }
 
 @Composable
 internal fun SkinPreview(
     hero: Hero, from: Look, to: Look, model: LibraryModel,
-    library: () -> Unit, dismiss: () -> Unit
+    dismiss: () -> Unit
 ) {
     val pair = Pairing(hero.slug, from.id, to.id)
     val choices by model.choices.favorites.collectAsState()
@@ -69,9 +82,10 @@ internal fun SkinPreview(
     val links by model.book.links.collectAsState()
     val options = links[pair.key].orEmpty()
     val state by model.ui.collectAsState()
-    val browser = LocalUriHandler.current
+    val item = model.selection(hero, from, to)
+    val saved = item.saved(state.skins)
+    var browser by remember { mutableStateOf<Source?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(14.dp).widthIn(max = 620.dp).fillMaxWidth().fillMaxHeight(.94f),
             shape = RoundedCornerShape(24.dp), color = Panel) {
@@ -85,35 +99,25 @@ internal fun SkinPreview(
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(to.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Text("${from.name}  →  ${to.name}", color = Muted)
-                    Artwork(to.image, Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(16.dp))
+                    Artwork(to.image, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp))
                         .background(Ink), ContentScale.Fit)
+                    DestinationPicker(model)
+                    SkinActions(model, item, saved)
                     Text("Download sources (${options.size})", fontWeight = FontWeight.Bold)
-                    if (options.isEmpty()) Text("No sources listed for this pairing yet.", color = Muted)
-                    else Text("Community links may be outdated. ZIP downloads are checked before saving. Browser links open an external site.", color = Muted,
-                        style = MaterialTheme.typography.bodySmall)
-                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (options.isNotEmpty()) Text("DrakeGFX checks ZIPs before saving. Use only trusted, authorized sources.",
+                        color = Muted, style = MaterialTheme.typography.bodySmall)
                     options.forEach { option ->
-                        val id = remember(option, state.skins) { model.savedId(option) }
-                        val stored = id != null && state.skins.any { it.id == id }
                         Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {
                             Text(option.name, fontWeight = FontWeight.SemiBold)
                             Text(option.host, color = Muted, style = MaterialTheme.typography.bodySmall)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TextButton({
-                                    when {
-                                        !option.direct -> runCatching { browser.openUri(option.url) }
-                                            .onFailure { message = "Unable to open this site." }
-                                        else -> {
-                                            if (!stored) model.download("${hero.name} · ${from.name} → ${to.name}", option)
-                                            dismiss()
-                                            library()
-                                        }
-                                    }
-                                }, enabled = !state.busy || !option.direct) {
+                                    if (option.direct) model.download(item, option) else browser = option
+                                }, enabled = !state.busy && saved == null) {
                                     Text(when {
-                                        stored -> "Saved • Library"
+                                        saved != null -> "Already downloaded"
                                         option.direct -> "Download ZIP"
-                                        else -> "Open in browser ↗"
+                                        else -> "Open download page"
                                     })
                                 }
                                 if (option.custom) TextButton({ model.book.update(pair, option, true) }) {
@@ -136,6 +140,12 @@ internal fun SkinPreview(
                     })
                 }
             }
+        }
+    }
+    browser?.let { source ->
+        DownloadBrowser(source, item.label, close = { browser = null }) { request ->
+            browser = null
+            model.download(item, source, request)
         }
     }
     if (adding) AddSource(model.book, pair) { adding = false }

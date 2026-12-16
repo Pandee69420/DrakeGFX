@@ -53,6 +53,7 @@ internal class GameTransactions(private val root: File) {
     fun owns(id: String) = id in activeIds() || (needsRecovery && id in ids(pending))
 
     fun appliedCount(id: String) = records(active.resolve(id)).size
+    fun ownedPaths() = activeIds().flatMap { id -> records(active.resolve(id)).map { it.path } }
 
     private fun records(dir: File): List<Resource> {
         val manifest = dir.resolve("manifest")

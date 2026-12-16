@@ -54,10 +54,9 @@ internal fun DrakeApp(model: LibraryModel) {
                 when {
                     tab == "Library" -> LibraryScreen(model)
                     heroes.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    tab == "Favorites" -> FavoritesPage(heroes, favorites, model) { tab = "Library" }
+                    tab == "Favorites" -> FavoritesPage(heroes, favorites, model)
                     hero != null -> key(hero.slug) {
-                        HeroPage(hero, model, links, favorites[hero.slug],
-                            openLibrary = { tab = "Library" }, back = { selected = null })
+                        HeroPage(hero, model, links, favorites[hero.slug]) { selected = null }
                     }
                     else -> {
                         val list = remember(heroes, query, role) {
@@ -121,6 +120,7 @@ internal fun DrakeApp(model: LibraryModel) {
             }
         }
     }
+    if (ui.feedback) OperationFeedback(ui, model)
 }
 
 @Composable
@@ -152,7 +152,8 @@ internal fun GalleryTile(file: String, name: String, tag: String, favorite: Bool
 
 @Composable
 private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: Pairing?,
-                     openLibrary: () -> Unit, back: () -> Unit) {
+                     back: () -> Unit) {
+    var custom by rememberSaveable { mutableStateOf(false) }
     var sourceId by rememberSaveable { mutableStateOf(hero.skins.first().id) }
     val source = hero.skins.first { it.id == sourceId }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -187,17 +188,19 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
                 HorizontalDivider(color = Panel, modifier = Modifier.padding(vertical = 6.dp))
                 Text("Skins", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Choice("Basic to skin", !picking && source == base) { sourceId = base.id; picking = false }
-                    Choice("Skin to skin", picking || source != base) { picking = true }
+                    Choice("Basic to skin", !custom && !picking && source == base) { custom = false; sourceId = base.id; picking = false }
+                    Choice("Skin to skin", !custom && (picking || source != base)) { custom = false; picking = true }
+                    Choice("Custom", custom) { picking = false; custom = true }
                 }
-                if (picking) Text("Choose your starting skin", color = Lime)
+                if (custom) CustomSkins(hero, model)
+                else if (picking) Text("Choose your starting skin", color = Lime)
                 else {
                     Text("Starting skin  •  ${source.name}", color = Iris)
                     Text("Choose a skin to see sources or save a favorite. ↓ shows the source count.", color = Muted)
                 }
             }
         }
-        items(hero.skins.filter { it != base && (picking || it != source) }, key = { it.id }) { skin ->
+        if (!custom) items(hero.skins.filter { it != base && (picking || it != source) }, key = { it.id }) { skin ->
             val pair = Pairing(hero.slug, source.id, skin.id)
             GalleryTile(skin.image, skin.name, skin.label, !picking && favorite == pair,
                 if (picking) 0 else links[pair.key].orEmpty().size) {
@@ -208,12 +211,12 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
                 } else preview = skin.id
             }
         }
-        if (!picking && hero.skins.size == 2 && source != base) {
+        if (!custom && !picking && hero.skins.size == 2 && source != base) {
             item(span = { GridItemSpan(maxLineSpan) }) { Text("No other alternate skins listed.") }
         }
     }
     if (target != null) {
-        SkinPreview(hero, source, target, model, openLibrary) { preview = null }
+        SkinPreview(hero, source, target, model) { preview = null }
     }
 }
 

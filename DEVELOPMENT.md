@@ -1,5 +1,20 @@
 # DrakeGFX development
 
+## Hero-linked downloads and injection · 16 December 2026
+
+The Inject all count includes downloaded favorites even when already applied. Missing direct downloads still run automatically. Favorites omits the routine game reminder while retaining access and recovery warnings. A regression test covers seven favorites with two applied downloads and an unrelated ZIP.
+
+Favorites and the skin download sheet support Inject and Restore for the selected destination. Heroes → Custom accepts a local ZIP without asking for a starting or target skin. Each custom entry uses the hero and ZIP digest. Deleting it clears its custom favorite. Catalogue favorites persist across deletion. Library retains package diagnostics, recovery and restore controls. Unassigned legacy packages can be restored or assigned from a hero’s Custom section before applying again.
+
+PackageLibrary persists association keys beside each private ZIP. It checks uniqueness during import and when reusing an existing digest. A pairing can have many sources and one saved ZIP. Delete that ZIP to switch sources. Identical bytes can serve several entries. Migration uses known checksums or legacy download records and leaves unmatched files for manual assignment.
+
+Inject all checks favorites in display order, reuses local packages and tries configured direct downloads for missing ones. Browser-only downloads need user interaction first. Injection checks paths against active modifications and earlier entries, asks once before skipping partial conflicts and reports full conflicts, unavailable downloads and already applied entries. Each skin has its own transaction. A write failure stops the batch and earlier successes remain separately restorable.
+
+DownloadBrowser captures WebView download events, asks the user to confirm the matching ZIP and passes the HTTPS request to the existing bounded downloader and archive checks. Browser session headers are dropped across origin changes. POST-only flows, blob URLs, one-use links and sites requiring external apps may fail. ZIP validation cannot establish that a creator’s files match the advertised skin.
+
+Debug APK, Android test APK, unit tests and lint built successfully. All 23 JVM tests passed on the final build, including the Favorites regression and the two optional archive tests. Seven emulator tests passed with the liveBrowser instrumentation argument set to true, including a hosted ZIP capture, checksum and pairing check in temporary storage. Manually verified Martis custom import, sandbox injection and restore. No live game changes or tablet testing in this iteration.
+
+
 ## Multiple sources and Favorites · 16 December 2026
 
 Heroes, Favorites and Library are separate tabs. Each favorite records one starting skin and one target per hero. Choosing another pairing for the same hero replaces the old choice. Favorites work without a ZIP and persist independently of deleting, applying or restoring a package. SharedPreferences stores one value per hero. Bulk application and presets remain future work.

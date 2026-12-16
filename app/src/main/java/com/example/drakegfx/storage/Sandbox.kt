@@ -47,6 +47,7 @@ internal class Sandbox(private val root: File) {
     }
 
     fun appliedCount(id: String) = changes(id).size
+    fun ownedPaths() = active().flatMap { id -> changes(id).map { it.path } }
 
     private fun changes(id: String): List<Change> {
         val record = current.resolve("records/$id")

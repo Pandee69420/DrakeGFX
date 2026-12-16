@@ -1,0 +1,105 @@
+package com.example.drakegfx
+
+import com.example.drakegfx.storage.PackageLibrary
+import com.example.drakegfx.storage.Progress
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class InjectionTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val library by lazy { PackageLibrary(folder.root) }
+    private val injector by lazy { Injection(library, null) }
+    private val progress: Progress = { _, _, _ -> }
+    private val a = Selection(Pairing("a", "1", "2"), "First")
+    private val b = Selection(Pairing("b", "1", "2"), "Second")
+
+    private fun save(item: Selection?, vararg names: String): String {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            names.forEach {
+                zip.putNextEntry(ZipEntry("wrapper/Art/android/$it.unity3d"))
+                zip.write(it.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        var id = ""
+        library.importZip("test.zip", bytes.toByteArray().inputStream(), progress,
+            pairing = item?.let { selection -> { _: String -> selection.pair.key } }) { id = it }
+        return id
+    }
+
+    @Test fun downloadedCountIncludesAppliedFavoritesAndExcludesUnrelatedZips() {
+        val favorites = listOf(a, b) + (1..5).map { Selection(Pairing("hero$it", "1", "2"), "Missing") }
+        save(null, "unassigned")
+        assertEquals(0, favorites.downloadedCount(library.list()))
+        save(a, "first")
+        save(b, "second")
+        injector.run(prepare(a, b), null, progress)
+        val skins = library.list()
+        assertEquals(2, skins.count { it.applied })
+        assertEquals(2, favorites.downloadedCount(skins))
+    }
+
+    @Test fun duplicatesRequireDeletionEvenAfterRestart() {
+        val first = save(a, "original")
+        assertEquals(first, a.saved(PackageLibrary(folder.root).list())?.id)
+        assertThrows(IllegalStateException::class.java) { save(a, "alternative") }
+        assertEquals(first, library.list().single().id)
+        library.delete(first)
+        assertNotEquals(first, save(a, "alternative"))
+    }
+
+    @Test fun unassignedArchiveNeedsHeroBeforeInjection() {
+        val id = save(null, "custom")
+        val custom = Selection(Pairing("a", "custom", id), "Custom")
+        assertTrue(prepare(custom).steps.isEmpty())
+        library.associate(id, custom.pair.key)
+        assertEquals(id, prepare(custom).steps.single().id)
+    }
+
+    private fun prepare(vararg items: Selection) =
+        injector.prepare(items.toList(), progress) { _, _, _ -> error("unexpected fetch") }
+
+    @Test fun bulkChecksBeforeWritingAndRestoresIndependently() {
+        val first = save(a, "shared", "a")
+        save(b, "shared", "b")
+        val plan = prepare(a, b)
+        assertEquals(listOf("Art/android/shared.unity3d"), plan.warnings.single().conflicts)
+        assertTrue(library.list().none { it.applied })
+        injector.run(plan, null, progress)
+        assertTrue(library.list().all { it.applied })
+        assertEquals(1, b.saved(library.list())?.skipped)
+        assertTrue(prepare(a, b).steps.isEmpty())
+        library.restore(first, progress)
+        assertTrue(b.saved(library.list())!!.applied)
+        library.restore(null, progress)
+        assertTrue(library.ownedPaths(null).isEmpty())
+    }
+
+    @Test fun onlyMissingDirectSourcesAreFetched() {
+        val page = Source("page", "https://example.org/")
+        val direct = page.copy(direct = true)
+        val request = a.copy(options = listOf(page, direct))
+        val plan = injector.prepare(listOf(request, b.copy(options = listOf(page))), progress) { item, source, _ ->
+            assertEquals(direct, source)
+            save(item, "new")
+        }
+        assertEquals(1, plan.steps.size)
+        assertTrue(plan.notes.single().contains("download page"))
+        assertEquals(plan.steps, prepare(request).steps)
+    }
+
+    @Test fun browserRejectsLocalFilesAndNonZipPages() {
+        listOf("file:///sdcard/test.zip", "http://example.org", "https://user@example.org",
+            "javascript:alert(1)", "content://test").forEach { assertNull(webAddress(it)) }
+        assertNotNull(webAddress("https://example.org/file.zip"))
+        assertTrue(zipCandidate("test.ZIP", null))
+        assertTrue(zipCandidate("test", "application/zip"))
+        assertFalse(zipCandidate("test.html", "text/html"))
+    }
+}

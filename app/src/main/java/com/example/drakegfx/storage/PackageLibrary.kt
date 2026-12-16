@@ -27,7 +27,9 @@ internal data class LocalSkin(
     val count: Int,
     val bytes: Long,
     val applied: Boolean,
-    val skipped: Int = 0
+    val skipped: Int = 0,
+    val savedAt: Long = 0,
+    val pairings: Set<String> = emptySet()
 )
 
 /** Called serially on the IO dispatcher. Names from document providers are display-only. */
@@ -54,7 +56,9 @@ internal class PackageLibrary(private val root: File) {
                 game == null -> count - sandbox.appliedCount(dir.name)
                 else -> count - transactions(game).appliedCount(dir.name)
             }
-            LocalSkin(dir.name, info[0], count, dir.resolve("skin.zip").length(), applied, skipped)
+            val pairs = dir.resolve("pairings")
+            LocalSkin(dir.name, info[0], count, dir.resolve("skin.zip").length(), applied, skipped,
+                dir.resolve("info").lastModified(), if (pairs.isFile) pairs.readLines().toSet() else emptySet())
         }.sortedBy { it.name.lowercase() }
     }
 
@@ -63,8 +67,27 @@ internal class PackageLibrary(private val root: File) {
         return file.isFile && file.sha256() == id
     }
 
+    private fun checkPairing(id: String, key: String) {
+        require(key.isNotBlank() && key.none(Char::isISOControl))
+        check(packages.listFilesOrThrow().none {
+            val other = it.resolve("pairings")
+            it.name != id && other.isFile && key in other.readLines()
+        }) { "Already downloaded. Delete the existing copy to switch sources." }
+    }
+
+    fun associate(id: String, key: String) {
+        checkPairing(id, key)
+        val file = directory(id).resolve("pairings")
+        if (!file.exists() || key !in file.readLines()) file.appendText("$key\n")
+    }
+
+    fun paths(id: String) = openVerified(id).use { archive -> archive.plan().map { it.path } }
+
+    fun ownedPaths(game: Game?) = if (game == null) sandbox.ownedPaths() else transactions(game).ownedPaths()
+
     fun importZip(name: String, input: InputStream, progress: Progress,
-                  expected: String? = null, saved: (String) -> Unit = {}): List<String> {
+                  expected: String? = null, pairing: ((String) -> String)? = null,
+                  saved: (String) -> Unit = {}): List<String> {
         packages.ensureDirectory()
         incoming.clearPrivateTree()
         incoming.ensureDirectory()
@@ -74,6 +97,7 @@ internal class PackageLibrary(private val root: File) {
             require(expected == null || expected == id) { "ZIP checksum mismatch. Try another source." }
             val dest = directory(id)
             if (dest.exists() && dest.resolve("skin.zip").sha256() == id) {
+                pairing?.let { associate(id, it(id)) }
                 saved(id)
                 return listOf("Already saved • reused the existing ZIP")
             }
@@ -89,6 +113,10 @@ internal class PackageLibrary(private val root: File) {
             val label = name.replace(Regex("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]"), " ")
                 .trim().take(180).ifBlank { "Imported skin" }
             incoming.resolve("info").writeText("$label\n${results.size}")
+            pairing?.invoke(id)?.let { key ->
+                checkPairing(id, key)
+                incoming.resolve("pairings").writeText("$key\n")
+            }
             incoming.moveTo(dest)
             saved(id)
             return results

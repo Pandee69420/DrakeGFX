@@ -13,6 +13,7 @@ import com.example.drakegfx.storage.AssetConflict
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
 import com.example.drakegfx.storage.downloadZip
+import com.example.drakegfx.storage.BrowserRequest
 import com.example.drakegfx.storage.hashAndCopy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,9 @@ internal data class LibraryState(
     val busy: Boolean = false,
     val target: Game? = null,
     val recovery: Boolean = false,
-    val conflict: AssetConflict? = null
+    val conflict: AssetConflict? = null,
+    val feedback: Boolean = false,
+    val review: InjectionPlan? = null
 )
 
 internal class LibraryModel(application: Application) : AndroidViewModel(application) {
@@ -47,40 +50,96 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     val ui = state.asStateFlow()
 
     init {
-        execute("Reading library") { emptyList() }
-        viewModelScope.launch(Dispatchers.IO) {
+        execute("Reading library") {
             book.load(application.assets.open("sources.json").bufferedReader().use { readSources(it.readText()) })
+            // Older builds had no association record. Only migrate a known digest or direct URL.
+            val saved = library.list().sortedBy { it.savedAt }
+            if (saved.any { it.pairings.isEmpty() }) {
+                book.links.value.forEach { (key, sources) ->
+                    if (saved.none { key in it.pairings }) {
+                        val ids = sources.filter { it.direct }.mapNotNull {
+                            it.sha256 ?: downloads.getString(it.url.byteInputStream().use { stream -> stream.hashAndCopy() }, null)
+                        }
+                        saved.firstOrNull { it.pairings.isEmpty() && it.id in ids }?.let {
+                            library.associate(it.id, key)
+                        }
+                    }
+                }
+            }
+            emptyList()
         }
     }
 
     override fun onCleared() = connection.close()
 
-    fun savedId(source: Source): String? = source.sha256 ?:
-        downloads.getString(source.url.byteInputStream().use { it.hashAndCopy() }, null)
-
-    fun download(label: String, source: Source) = execute("Download") { progress ->
-        require(source.direct)
-        val cached = savedId(source)
-        if (cached != null && library.hasValid(cached)) {
-            listOf("Already saved • reused the existing ZIP")
-        } else {
-            downloadZip(source.url, progress) { stream ->
-                library.importZip("$label · ${source.name}.zip", stream, progress, source.sha256) { id ->
-                    if (source.sha256 == null) {
-                        val key = source.url.byteInputStream().use { it.hashAndCopy() }
-                        downloads.edit { putString(key, id) }
-                    }
-                }
-            }
-        }
+    fun selection(hero: Hero, from: Look, to: Look): Selection {
+        val pair = Pairing(hero.slug, from.id, to.id)
+        val options = book.links.value[pair.key].orEmpty()
+        return Selection(pair, "${hero.name} · ${from.name} → ${to.name}", options)
     }
 
-    fun importZip(uri: Uri) = execute("Import") { progress ->
+    private fun save(
+        item: Selection, source: Source, progress: Progress, request: BrowserRequest? = null
+    ): Pair<String, List<String>> {
+        require(source.direct == (request == null))
+        check(item.saved(library.list()) == null) { "Already downloaded. Delete the saved copy to switch sources." }
+        val cached = source.sha256
+        if (cached != null && library.hasValid(cached)) {
+            library.associate(cached, item.pair.key)
+            return cached to listOf("Already saved • reused the existing ZIP")
+        }
+        var stored: String? = null
+        val files = downloadZip(request?.url ?: source.url, progress, request) { stream ->
+            library.importZip("${item.label} · ${source.name}.zip", stream, progress, source.sha256,
+                pairing = { item.pair.key }) { id ->
+                stored = id
+            }
+        }
+        return checkNotNull(stored) to files
+    }
+
+    fun download(item: Selection, source: Source, request: BrowserRequest? = null) =
+        execute("Download", feedback = true) { save(item, source, it, request).second }
+
+    fun dismissFeedback() {
+        if (!state.value.busy) state.update { it.copy(feedback = false, review = null) }
+    }
+
+    fun inject(items: List<Selection>) = execute("Inject", feedback = true) { progress ->
+        val game = state.value.target
+        val plan = Injection(library, game).prepare(items, progress) { item, source, report ->
+            save(item, source, report).first
+        }
+        if (plan.warnings.isNotEmpty()) throw ReviewNeeded(plan)
+        runPlan(plan, progress)
+    }
+
+    fun acceptReview() {
+        val plan = state.value.review ?: return
+        execute("Inject", feedback = true) { runPlan(plan, it) }
+    }
+
+    private fun runPlan(plan: InjectionPlan, progress: Progress): List<String> {
+        check(plan.target == state.value.target) { "Destination changed. Start again." }
+        if (plan.steps.isEmpty()) return plan.notes
+        val injection = Injection(library, plan.target)
+        return if (plan.target == null) injection.run(plan, null, progress)
+        else access(plan.target) { injection.run(plan, it, progress) }
+    }
+
+    fun assign(hero: Hero, id: String) = execute("Assign", feedback = true) {
+        check(library.list().single { it.id == id }.pairings.isEmpty())
+        library.associate(id, Pairing(hero.slug, "custom", id).key)
+        listOf("Assigned to ${hero.name}")
+    }
+
+    fun importZip(hero: Hero, uri: Uri) = execute("Import", feedback = true) { progress ->
         require(uri.scheme == "content") { "Select a ZIP from the document picker" }
         val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         checkNotNull(resolver.openInputStream(uri)) { "Cannot open this document" }.use {
-            library.importZip(label ?: "Imported skin", it, progress)
+            library.importZip(label ?: "Imported skin", it, progress,
+                pairing = { id -> Pairing(hero.slug, "custom", id).key })
         }
     }
 
@@ -104,12 +163,13 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     fun cancelConflict() = state.update { it.copy(conflict = null) }
 
     fun apply(id: String, approved: List<String> = emptyList()) = execute("Apply") { progress ->
+        check(library.list().any { it.id == id && it.pairings.isNotEmpty() }) { "Assign a hero first" }
         val game = state.value.target
         if (game == null) library.apply(id, progress, approved)
         else access(game) { library.applyGame(id, game, it, progress, approved) }
     }
 
-    fun restore(id: String?) = execute("Restore") { progress ->
+    fun restore(id: String?, feedback: Boolean = false) = execute("Restore", feedback) { progress ->
         val game = state.value.target
         if (game == null) library.restore(id, progress)
         else access(game) { library.transactions(game).restore(id, it, progress) }
@@ -121,27 +181,36 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     fun seed(id: String) = execute("Test setup") { library.seed(id) }
-    fun remove(id: String) = execute("Delete") { library.delete(id) }
+    fun remove(id: String, feedback: Boolean = false) = execute("Delete", feedback) {
+        val results = library.delete(id)
+        choices.favorites.value.values.filter { it.from == "custom" && it.to == id }.forEach(choices::toggle)
+        results
+    }
 
-    private fun execute(name: String, action: (Progress) -> List<String>) {
+    private fun execute(name: String, feedback: Boolean = false, action: (Progress) -> List<String>) {
         if (state.value.busy) return
         val game = state.value.target
         state.value = state.value.copy(operation = name, busy = true, progress = null, path = "",
-            report = emptyList(), failed = false, conflict = null)
+            report = emptyList(), failed = false, conflict = null, feedback = feedback, review = null)
         viewModelScope.launch(Dispatchers.IO) {
             synchronized(writer) {
                 try {
                     val results = action { index, total, path ->
                         state.update { it.copy(progress = if (total > 0) index.toFloat() / total else null, path = path) }
                     }
-                    state.value = LibraryState(library.list(game), name, report = results, target = game,
+                    state.value = LibraryState(library.list(game), name, report = results, target = game, feedback = feedback,
+                        failed = name == "Inject" && results.any { it.startsWith("Stopped •") },
                         recovery = game != null && library.transactions(game).needsRecovery)
+                } catch (e: ReviewNeeded) {
+                    val refreshed = runCatching { library.list(game) }.getOrNull()
+                    state.update { it.copy(busy = false, review = e.plan, skins = refreshed ?: it.skins) }
                 } catch (e: AssetConflict) {
                     state.update { it.copy(busy = false, conflict = e) }
                 } catch (e: Exception) {
                     val message = e.message ?: e.javaClass.simpleName
+                    val refreshed = runCatching { library.list(game) }.getOrNull()
                     state.update {
-                        it.copy(busy = false, failed = true, report = message.lines(),
+                        it.copy(busy = false, failed = true, report = message.lines(), skins = refreshed ?: it.skins,
                             recovery = game != null && library.transactions(game).needsRecovery)
                     }
                 }

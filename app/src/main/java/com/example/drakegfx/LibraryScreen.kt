@@ -1,7 +1,5 @@
 package com.example.drakegfx
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,7 +28,6 @@ import com.example.drakegfx.ui.theme.*
 internal fun LibraryScreen(model: LibraryModel) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { it?.let(model::importZip) }
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     var seeding by rememberSaveable { mutableStateOf<String?>(null) }
     var report by rememberSaveable { mutableStateOf(false) }
@@ -57,9 +54,6 @@ internal fun LibraryScreen(model: LibraryModel) {
         if (ui.busy || ui.report.isNotEmpty()) scroll.scrollToItem(0)
     }
 
-    val importZip = {
-        picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
-    }
     Surface(color = Ink, modifier = Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             val wide = maxWidth >= 760.dp
@@ -74,7 +68,7 @@ internal fun LibraryScreen(model: LibraryModel) {
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         item { Brand(target) }
-                        item { Summary(ui, importZip) }
+                        item { Summary(ui) }
                         item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { destination() } }
                         item { ServiceCard(status, model.connection) }
                     }
@@ -86,7 +80,7 @@ internal fun LibraryScreen(model: LibraryModel) {
                 ) {
                     if (!wide) {
                         item { Brand(target) }
-                        item { Summary(ui, importZip) }
+                        item { Summary(ui) }
                     }
                     if (ui.busy || ui.report.isNotEmpty()) {
                         item { OperationCard(ui) { report = true } }
@@ -106,7 +100,7 @@ internal fun LibraryScreen(model: LibraryModel) {
                         item {
                             PanelCard {
                                 Text("Your library is empty", fontWeight = FontWeight.SemiBold)
-                                Text("Import a skin ZIP to verify its files and keep a copy for offline use.", color = Muted)
+                                Text("Download from a hero page or open Custom to add a ZIP.", color = Muted)
                             }
                         }
                     }
@@ -181,7 +175,7 @@ internal fun LibraryScreen(model: LibraryModel) {
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text("Remove saved ZIP?") },
-            text = { Text("Only the private copy of ${skin.name} will be deleted.") },
+            text = { Text(skin.deletionNotice()) },
             dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
             confirmButton = { TextButton({ removing = null; model.remove(skin.id) }) { Text("Delete") } }
         )
@@ -242,7 +236,7 @@ private fun PanelCard(content: @Composable ColumnScope.() -> Unit) {
 private fun Long.mib() = "%.1f MiB".format(this / 1048576.0)
 
 @Composable
-private fun Summary(ui: LibraryState, onImport: () -> Unit) {
+private fun Summary(ui: LibraryState) {
     Column(
         Modifier.fillMaxWidth().background(
             Brush.linearGradient(listOf(Color(0xFF302F4C), Color(0xFF1C2332))), RoundedCornerShape(24.dp)
@@ -256,10 +250,6 @@ private fun Summary(ui: LibraryState, onImport: () -> Unit) {
             Metric("Saved", ui.skins.size.toString())
             Metric("Applied", ui.skins.count { it.applied }.toString())
             Metric("ZIP storage", ui.skins.sumOf { it.bytes }.mib())
-        }
-        Button(onImport, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !ui.busy,
-            shape = RoundedCornerShape(14.dp)) {
-            Text("+   Import ZIP", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -281,6 +271,9 @@ private fun SkinCard(
         Text(if (skin.applied) "APPLIED • ${target?.label?.uppercase() ?: "SANDBOX"}" else "SAVED", color = if (skin.applied) Lime else Iris,
             style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
         Text(skin.name, fontWeight = FontWeight.SemiBold)
+        Text(if (skin.pairings.isEmpty()) "Unassigned • Open Heroes → Custom to assign"
+            else skin.pairings.joinToString { it.substringBefore(':') }.uppercase(),
+            color = Iris, style = MaterialTheme.typography.labelMedium)
         if (skin.skipped > 0) {
             Text("${skin.count - skin.skipped} applied • ${skin.skipped} conflicts skipped",
                 color = MaterialTheme.colorScheme.error)
@@ -288,7 +281,7 @@ private fun SkinCard(
         Text("${skin.count} files   •   ${skin.bytes.mib()}   •   ${skin.id.take(8)}",
             style = MaterialTheme.typography.bodySmall, color = Muted)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(action, enabled = canApply, colors = ButtonDefaults.filledTonalButtonColors(
+            if (skin.applied || skin.pairings.isNotEmpty()) FilledTonalButton(action, enabled = canApply, colors = ButtonDefaults.filledTonalButtonColors(
                 containerColor = Iris.copy(alpha = .16f), contentColor = Iris
             )) {
                 Text(if (skin.applied) "Restore" else if (target == null) "Test apply" else "Apply")
@@ -298,7 +291,7 @@ private fun SkinCard(
                 Text("Delete", color = MaterialTheme.colorScheme.error)
             }
         }
-        if (!skin.applied && target == null) TextButton(seed, enabled = enabled) { Text("Set up backup test") }
+        if (!skin.applied && target == null && skin.pairings.isNotEmpty()) TextButton(seed, enabled = enabled) { Text("Set up backup test") }
     }
 }
 
@@ -346,7 +339,7 @@ internal fun DestinationCard(ui: LibraryState, status: Connection, select: (Game
 }
 
 @Composable
-private fun ServiceCard(status: Connection, connection: ShizukuConnection) {
+internal fun ServiceCard(status: Connection, connection: ShizukuConnection) {
     PanelCard {
         Text("Shizuku", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         Text(status.service, color = Iris)
