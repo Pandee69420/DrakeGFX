@@ -1,5 +1,19 @@
 # DrakeGFX development
 
+## Everyday use
+
+Routine successes use brief confirmations. Slow actions show progress, and errors, skipped skins, conflicts and recovery still get explicit attention. Settings offers file details for the last non-delete action until another operation runs. Library uses catalogue artwork and names with optional technical details. The sandbox backup fixture is no longer accessible from the app. Automatic backups, recovery and restore are unchanged.
+
+Verified custom import and deletion on emulator-5554 with the temporary fixture. Confirming deletion returned directly to the hero page with a short “Download deleted” message.
+
+## Settings
+
+Settings owns the destination selector and Shizuku status, permission and refresh controls. Library retains the active destination, summary, package controls, reports and recovery. Favorites, Custom and skin previews show the current destination without a second selector.
+
+AppSettings persists two preferences using SharedPreferences. Source counts on skin cards and automatic downloads during Inject all are enabled by default. With automatic downloads off, Inject all includes saved favorites only. Individual downloads remain available.
+
+The debug build, unit tests, lint and offline emulator tests passed. Verified the Settings layout in portrait and landscape and checked Library on emulator-5554. The emulator has no Shizuku installation, so live permission requests were not exercised.
+
 ## Default and Basic skins
 
 Default to skin starts with the hero’s original appearance. Skin to skin includes Basic skins, displayed from the roster’s Common tier. The distinction follows the starting skin into previews, Favorites and new download labels. Skin IDs, saved ZIPs and favorites are unchanged.

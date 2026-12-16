@@ -38,6 +38,7 @@ internal data class LibraryState(
 
 internal class LibraryModel(application: Application) : AndroidViewModel(application) {
     val connection = ShizukuConnection(application.packageManager)
+    val settings = AppSettings(application.getSharedPreferences("settings", 0))
     val choices = Choices(application.getSharedPreferences("favorites", 0))
     val book = SourceBook(application)
     private val downloads = application.getSharedPreferences("downloads", 0)
@@ -99,13 +100,13 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     }
 
     fun download(item: Selection, source: Source, request: BrowserRequest? = null) =
-        execute("Download", feedback = true) { save(item, source, it, request).second }
+        execute("Download") { save(item, source, it, request).second }
 
     fun dismissFeedback() {
         if (!state.value.busy) state.update { it.copy(feedback = false, review = null) }
     }
 
-    fun inject(items: List<Selection>) = execute("Inject", feedback = true) { progress ->
+    fun inject(items: List<Selection>) = execute("Inject") { progress ->
         val game = state.value.target
         val plan = Injection(library, game).prepare(items, progress) { item, source, report ->
             save(item, source, report).first
@@ -116,7 +117,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     fun acceptReview() {
         val plan = state.value.review ?: return
-        execute("Inject", feedback = true) { runPlan(plan, it) }
+        execute("Inject") { runPlan(plan, it) }
     }
 
     private fun runPlan(plan: InjectionPlan, progress: Progress): List<String> {
@@ -127,13 +128,13 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         else access(plan.target) { injection.run(plan, it, progress) }
     }
 
-    fun assign(hero: Hero, id: String) = execute("Assign", feedback = true) {
+    fun assign(hero: Hero, id: String) = execute("Assign") {
         check(library.list().single { it.id == id }.pairings.isEmpty())
         library.associate(id, Pairing(hero.slug, "custom", id).key)
         listOf("Assigned to ${hero.name}")
     }
 
-    fun importZip(hero: Hero, uri: Uri) = execute("Import", feedback = true) { progress ->
+    fun importZip(hero: Hero, uri: Uri) = execute("Import") { progress ->
         require(uri.scheme == "content") { "Select a ZIP from the document picker" }
         val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
@@ -169,7 +170,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         else access(game) { library.applyGame(id, game, it, progress, approved) }
     }
 
-    fun restore(id: String?, feedback: Boolean = false) = execute("Restore", feedback) { progress ->
+    fun restore(id: String?) = execute("Restore") { progress ->
         val game = state.value.target
         if (game == null) library.restore(id, progress)
         else access(game) { library.transactions(game).restore(id, it, progress) }
@@ -180,16 +181,16 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         access(game) { library.transactions(game).recover(it) }
     }
 
-    fun seed(id: String) = execute("Test setup") { library.seed(id) }
-    fun remove(id: String, feedback: Boolean = false) = execute("Delete", feedback) {
+    fun remove(id: String) = execute("Delete") {
         val results = library.delete(id)
         choices.favorites.value.values.filter { it.from == "custom" && it.to == id }.forEach(choices::toggle)
         results
     }
 
-    private fun execute(name: String, feedback: Boolean = false, action: (Progress) -> List<String>) {
+    private fun execute(name: String, action: (Progress) -> List<String>) {
         if (state.value.busy) return
         val game = state.value.target
+        val feedback = name != "Reading library"
         state.value = state.value.copy(operation = name, busy = true, progress = null, path = "",
             report = emptyList(), failed = false, conflict = null, feedback = feedback, review = null)
         viewModelScope.launch(Dispatchers.IO) {
@@ -205,12 +206,12 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                     val refreshed = runCatching { library.list(game) }.getOrNull()
                     state.update { it.copy(busy = false, review = e.plan, skins = refreshed ?: it.skins) }
                 } catch (e: AssetConflict) {
-                    state.update { it.copy(busy = false, conflict = e) }
+                    state.update { it.copy(busy = false, feedback = false, conflict = e) }
                 } catch (e: Exception) {
                     val message = e.message ?: e.javaClass.simpleName
                     val refreshed = runCatching { library.list(game) }.getOrNull()
                     state.update {
-                        it.copy(busy = false, failed = true, report = message.lines(), skins = refreshed ?: it.skins,
+                        it.copy(busy = false, feedback = true, failed = true, report = message.lines(), skins = refreshed ?: it.skins,
                             recovery = game != null && library.transactions(game).needsRecovery)
                     }
                 }

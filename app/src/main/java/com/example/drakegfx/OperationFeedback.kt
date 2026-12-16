@@ -1,0 +1,112 @@
+package com.example.drakegfx
+
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.example.drakegfx.ui.theme.Muted
+import kotlinx.coroutines.delay
+
+internal fun LibraryState.successMessage(): String = when (operation) {
+    "Delete" -> "Download deleted"
+    "Restore" -> "Restored successfully"
+    "Import" -> "Skin added to Library"
+    "Assign" -> "Skin assigned"
+    "Download" -> "Skin downloaded"
+    "Recovery" -> "Files recovered"
+    "Apply" -> "Skin applied"
+    "Inject" -> {
+        val count = report.takeWhile { it != "File details" }.count { it.startsWith("Injected •") }
+        when (count) {
+            0 -> "Already applied"
+            1 -> "Skin applied"
+            else -> "$count skins applied"
+        }
+    }
+    else -> "Done"
+}
+
+internal fun LibraryState.attention(): List<String> {
+    if (failed && operation != "Inject") return report
+    val warnings = report.filter { it.startsWith("Cleanup pending") }
+    if (operation != "Inject") return warnings
+    return warnings + report.takeWhile { it != "File details" }.filterNot {
+        it.startsWith("Injected •") || it.startsWith("Already applied •")
+    }.map { if (it.startsWith("All files conflict")) it.substringBefore('\n') else it }
+}
+
+@Composable
+internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
+    val context = LocalContext.current
+    val review = ui.review
+    val dismiss = model::dismissFeedback
+    if (ui.busy) {
+        // A quick local action shouldn't flash a progress dialog.
+        var visible by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { delay(350); visible = true }
+        if (visible) AlertDialog(onDismissRequest = {}, confirmButton = {}, title = {
+            Text(when (ui.operation) {
+                "Download" -> "Downloading skin…"
+                "Import" -> "Adding skin…"
+                "Restore" -> "Restoring files…"
+                "Recovery" -> "Recovering files…"
+                "Apply", "Inject" -> "Applying skins…"
+                else -> "Updating library…"
+            })
+        }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val fraction = ui.progress
+                if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth())
+                val step = ui.path.substringBefore('\n')
+                if (ui.operation == "Inject" && (step.startsWith("Checking ") || step.startsWith("Injecting "))) Text(step, color = Muted)
+                else if (fraction != null) Text("${(fraction * 100).toInt()}%", color = Muted)
+            }
+        })
+        return
+    }
+    val issues = remember(ui.report) { ui.attention() }
+    if (review == null && !ui.failed && issues.isEmpty()) {
+        LaunchedEffect(ui) {
+            Toast.makeText(context, ui.successMessage(), Toast.LENGTH_SHORT).show()
+            dismiss()
+        }
+        return
+    }
+    var expanded by remember { mutableStateOf(false) }
+    AlertDialog(onDismissRequest = dismiss, title = {
+        Text(when {
+            review != null -> "Some files overlap"
+            ui.failed -> "Couldn’t finish ${ui.operation.lowercase()}"
+            ui.operation == "Inject" -> "Some skins were skipped"
+            else -> "Cleanup needed"
+        })
+    }, text = {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (review != null) {
+                item { Text("Earlier skins keep their files. Skipping shared files may change how a skin looks or sounds.") }
+                items(review.warnings) { Text("${it.label} · ${it.conflicts.size} shared") }
+                items(review.notes) { Text(it.substringBefore('\n')) }
+            } else {
+                items(issues) { Text(it) }
+            }
+            if (review != null || ui.report.size > issues.size) {
+                item { TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "Show details") } }
+                if (expanded) {
+                    items(review?.warnings?.flatMap { it.conflicts } ?: ui.report) {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
+        }
+    }, dismissButton = { if (review != null) TextButton(dismiss) { Text("Cancel") } },
+        confirmButton = {
+            if (review != null) TextButton(model::acceptReview) { Text("Skip shared files and inject") }
+            else TextButton(dismiss) { Text("Done") }
+        })
+}

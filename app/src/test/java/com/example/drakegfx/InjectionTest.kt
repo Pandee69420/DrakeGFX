@@ -94,6 +94,19 @@ class InjectionTest {
         assertEquals(plan.steps, prepare(request).steps)
     }
 
+    @Test fun routineActionsAreQuietButSkippedAndFailedSkinsRemainVisible() {
+        val deleted = LibraryState(operation = "Delete", report = listOf("Removed the saved ZIP"))
+        assertTrue(deleted.attention().isEmpty())
+        assertEquals("Download deleted", deleted.successMessage())
+        val applied = LibraryState(operation = "Inject",
+            report = listOf("Injected • First", "Already applied • Second", "File details", "Created  Art/file"))
+        assertTrue(applied.attention().isEmpty())
+        assertEquals("Skin applied", applied.successMessage())
+        val skipped = "Skipped • Third\nNo source"
+        assertEquals(listOf(skipped), applied.copy(report = listOf(skipped) + applied.report).attention())
+        assertEquals(listOf("Could not delete"), deleted.copy(failed = true, report = listOf("Could not delete")).attention())
+    }
+
     @Test fun sfileNavigationChecksDomainBoundaries() {
         assertTrue(isSFileHost("sfile.co"))
         assertTrue(isSFileHost("www.sfile.mobi"))

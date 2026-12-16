@@ -42,17 +42,17 @@ internal fun FavoritesPage(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Favorites", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                DestinationPicker(model, showGameReminder = false)
+                DestinationStatus(model, showGameReminder = false)
                 InjectAll(model, saved.map { it.second })
-                Text(if (saved.isEmpty()) "Open a skin under Heroes and tap ☆ Favorite. You can save one choice per hero, even without a download."
-                     else "One choice per hero. Tap a favorite to view its sources or remove it.", color = Muted)
+                if (saved.isEmpty()) Text("Choose a skin in Heroes and tap Favorite.", color = Muted)
             }
         }
         items(saved, key = { it.first.slug }) { (hero, item, target) ->
             val key = item.pair.key
             val source = hero.skins.find { it.id == item.pair.from }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GalleryTile(target.image, target.name, hero.name, true, links[key].orEmpty().size) {
+                GalleryTile(target.image, target.name, hero.name, true,
+                    if (model.settings.showCounts) links[key].orEmpty().size else 0) {
                     preview = hero.slug
                 }
                 Text(source?.let { "From ${it.startingName}" } ?: "Custom", color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -85,6 +85,7 @@ internal fun SkinPreview(
     val item = model.selection(hero, from, to)
     val saved = item.saved(state.skins)
     var browser by remember { mutableStateOf<Source?>(null) }
+    var showSources by rememberSaveable(pair.key) { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     Dialog(dismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(14.dp).widthIn(max = 620.dp).fillMaxWidth().fillMaxHeight(.94f),
@@ -101,32 +102,32 @@ internal fun SkinPreview(
                     Text("${from.startingName}  →  ${to.name}", color = Muted)
                     Artwork(to.image, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp))
                         .background(Ink), ContentScale.Fit)
-                    DestinationPicker(model)
+                    DestinationStatus(model)
                     SkinActions(model, item, saved)
-                    Text("Download sources (${options.size})", fontWeight = FontWeight.Bold)
-                    if (options.isNotEmpty()) Text("DrakeGFX checks ZIPs before saving. Use only trusted, authorized sources.",
-                        color = Muted, style = MaterialTheme.typography.bodySmall)
-                    options.forEach { option ->
-                        Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                            Text(option.name, fontWeight = FontWeight.SemiBold)
-                            Text(option.host, color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TextButton({
-                                    if (option.direct) model.download(item, option) else browser = option
-                                }, enabled = !state.busy && saved == null) {
-                                    Text(when {
-                                        saved != null -> "Already downloaded"
-                                        option.direct -> "Download ZIP"
-                                        else -> "Open download page"
-                                    })
-                                }
-                                if (option.custom) TextButton({ model.book.update(pair, option, true) }) {
-                                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    if (saved != null) {
+                        TextButton({ showSources = !showSources }) {
+                            Text(if (showSources) "Hide sources" else "View sources")
+                        }
+                    } else if (options.isNotEmpty()) Text("Download sources", fontWeight = FontWeight.Bold)
+                    if (saved == null || showSources) {
+                        options.forEach { option ->
+                            Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {
+                                Text(option.name, fontWeight = FontWeight.SemiBold)
+                                Text(option.host, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (saved == null) TextButton({
+                                        if (option.direct) model.download(item, option) else browser = option
+                                    }, enabled = !state.busy) {
+                                        Text(if (option.direct) "Download ZIP" else "Open download page")
+                                    }
+                                    if (option.custom) TextButton({ model.book.update(pair, option, true) }) {
+                                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
+                        OutlinedButton({ adding = true }, Modifier.fillMaxWidth()) { Text("+ Add source") }
                     }
-                    OutlinedButton({ adding = true }, Modifier.fillMaxWidth()) { Text("+ Add source") }
                     Spacer(Modifier.height(6.dp))
                 }
                 Button({

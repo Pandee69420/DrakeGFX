@@ -52,7 +52,8 @@ internal fun DrakeApp(model: LibraryModel) {
         Column {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                 when {
-                    tab == "Library" -> LibraryScreen(model)
+                    tab == "Library" -> LibraryScreen(model, heroes)
+                    tab == "Settings" -> SettingsScreen(model)
                     heroes.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     tab == "Favorites" -> FavoritesPage(heroes, favorites, model)
                     hero != null -> key(hero.slug) {
@@ -106,7 +107,7 @@ internal fun DrakeApp(model: LibraryModel) {
             }
             Row(Modifier.fillMaxWidth().background(Panel).navigationBarsPadding().padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Heroes", "Favorites", "Library").forEach { label ->
+                listOf("Heroes", "Favorites", "Library", "Settings").forEach { label ->
                     val active = tab == label
                     TextButton({
                         tab = label
@@ -115,7 +116,7 @@ internal fun DrakeApp(model: LibraryModel) {
                         colors = ButtonDefaults.textButtonColors(
                         containerColor = if (active) Lime.copy(alpha = .12f) else Color.Transparent,
                         contentColor = if (active) Lime else Muted
-                    )) { Text(label, fontWeight = FontWeight.Bold) }
+                    )) { Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium) }
                 }
             }
         }
@@ -196,14 +197,15 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
                 else if (picking) Text("Choose your starting skin", color = Lime)
                 else {
                     Text("Starting skin  •  ${source.startingName}", color = Iris)
-                    Text("Choose a skin to see sources or save a favorite. ↓ shows the source count.", color = Muted)
+                    Text("Choose a skin to see sources or save a favorite." +
+                        if (model.settings.showCounts) " ↓ shows the source count." else "", color = Muted)
                 }
             }
         }
         if (!custom) items(hero.skins.filter { it != base && (picking || it != source) }, key = { it.id }) { skin ->
             val pair = Pairing(hero.slug, source.id, skin.id)
             GalleryTile(skin.image, skin.name, skin.label, !picking && favorite == pair,
-                if (picking) 0 else links[pair.key].orEmpty().size) {
+                if (picking || !model.settings.showCounts) 0 else links[pair.key].orEmpty().size) {
                 if (picking) {
                     sourceId = skin.id
                     picking = false

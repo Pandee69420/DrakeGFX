@@ -3,6 +3,9 @@ package com.example.drakegfx
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +16,20 @@ import org.junit.Test
 
 class DestinationTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun preferencesDefaultOnAndPersistIndependently() {
+        val prefs = InstrumentationRegistry.getInstrumentation().context.getSharedPreferences("settings_test", 0)
+        prefs.edit().clear().apply()
+        val settings = AppSettings(prefs)
+        compose.setContent { DrakeGFXTheme { PreferencesCard(settings) } }
+        val counts = compose.onNodeWithText("Show source counts")
+        val downloads = compose.onNodeWithText("Download missing favorites")
+        counts.assertIsOn().performClick().assertIsOff()
+        downloads.assertIsOn()
+        check(!AppSettings(prefs).showCounts && AppSettings(prefs).autoDownload)
+        downloads.performClick().assertIsOff()
+        check(!AppSettings(prefs).autoDownload)
+    }
 
     @Test fun onlyDetectedEditionsAreSelectableAndShowTheirOwnDestination() {
         val ui = mutableStateOf(LibraryState())
