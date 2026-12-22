@@ -77,7 +77,7 @@ internal class GameTransactions(private val root: File) {
         if (assets.isEmpty()) return skipped
         staging.ensureDirectory().resolve("ids").writeText(id)
         val lines = assets.mapIndexed { index, asset ->
-            progress(index, assets.size * 2, "Backup • ${asset.path}")
+            progress(ProgressUpdate(Stage.BACKUP, index, assets.size * 2, asset.path))
             val dir = staging.resolve(index.toString()).ensureDirectory()
             val skin = dir.resolve("skin")
             skin.outputStream().use { archive.read(asset, it) }
@@ -100,7 +100,7 @@ internal class GameTransactions(private val root: File) {
         val entries = selected.flatMap { records(active.resolve(it)) }
         val verified = mutableSetOf<String>()
         entries.forEachIndexed { i, item ->
-            progress(i, entries.size * 2, "Checking • ${item.path}")
+            progress(ProgressUpdate(Stage.CHECK, i, entries.size * 2, item.path))
             if (restoreSkipReason(game.inspect(item.path), item.original, item.applied) == null) {
                 item.verify()
                 verified.add(item.path)
@@ -125,7 +125,8 @@ internal class GameTransactions(private val root: File) {
             val items = entries(applying)
             val results = items.mapIndexed { index, item ->
                 path = item.path
-                progress(items.size + index, items.size * 2, path)
+                progress(ProgressUpdate(if (applying) Stage.INJECT else Stage.RESTORE,
+                    items.size + index, items.size * 2, path))
                 val before = if (applying) item.original else item.applied
                 val after = if (applying) item.applied else item.original
                 if (!applying) {

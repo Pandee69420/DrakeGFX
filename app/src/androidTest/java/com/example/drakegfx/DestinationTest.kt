@@ -1,12 +1,14 @@
 package com.example.drakegfx
 
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.drakegfx.storage.Game
@@ -15,7 +17,22 @@ import org.junit.Rule
 import org.junit.Test
 
 class DestinationTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun missingDirectFavoriteOnlyOpensTheSourcePicker() {
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
+        compose.waitUntil(10_000) { !model.ui.value.busy }
+        val hero = compose.activity.assets.roster().first { it.skins.size > 1 }.copy(slug = "fixture")
+        val pair = Pairing(hero.slug, hero.skins[0].id, hero.skins[1].id)
+        model.book.load(mapOf(pair.key to listOf(Source("Fixture", "https://example.invalid/test.zip", direct = true))))
+        compose.setContent { DrakeGFXTheme { FavoritesPage(listOf(hero), mapOf(hero.slug to pair), model) } }
+        compose.onNodeWithText("Inject all (0)").assertIsNotEnabled()
+        compose.onNodeWithText("Download").performClick()
+        compose.onNodeWithText("Download ZIP").assertExists()
+        compose.onNodeWithText("Download & inject").assertDoesNotExist()
+        compose.onNodeWithText("Inject").assertDoesNotExist()
+        check(model.ui.value.operation == "Reading library")
+    }
 
     @Test fun preferencesDefaultOnAndPersistIndependently() {
         val prefs = InstrumentationRegistry.getInstrumentation().context.getSharedPreferences("settings_test", 0)
@@ -23,15 +40,12 @@ class DestinationTest {
         val settings = AppSettings(prefs)
         compose.setContent { DrakeGFXTheme { PreferencesCard(settings) } }
         val counts = compose.onNodeWithText("Show source counts")
-        val downloads = compose.onNodeWithText("Download missing favorites")
+        compose.onNodeWithText("Download missing favorites").assertDoesNotExist()
         counts.assertIsOn().performClick().assertIsOff()
-        downloads.assertIsOn()
-        check(!AppSettings(prefs).showCounts && AppSettings(prefs).autoDownload)
+        check(!AppSettings(prefs).showCounts && AppSettings(prefs).autoSkip)
         val skip = compose.onNodeWithText("Always skip files with conflicts")
         skip.assertIsOn().performClick().assertIsOff()
         check(!AppSettings(prefs).autoSkip)
-        downloads.performClick().assertIsOff()
-        check(!AppSettings(prefs).autoDownload)
     }
 
     @Test fun onlyDetectedEditionsAreSelectableAndShowTheirOwnDestination() {

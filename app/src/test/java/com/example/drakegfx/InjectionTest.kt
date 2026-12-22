@@ -2,6 +2,8 @@ package com.example.drakegfx
 
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
+import com.example.drakegfx.storage.ProgressUpdate
+import com.example.drakegfx.storage.Stage
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -14,7 +16,7 @@ class InjectionTest {
     @get:Rule val folder = TemporaryFolder()
     private val library by lazy { PackageLibrary(folder.root) }
     private val injector by lazy { Injection(library, null) }
-    private val progress: Progress = { _, _, _ -> }
+    private val progress: Progress = {}
     private val a = Selection(Pairing("a", "1", "2"), "First")
     private val b = Selection(Pairing("b", "1", "2"), "Second")
 
@@ -36,13 +38,13 @@ class InjectionTest {
     @Test fun downloadedCountIncludesAppliedFavoritesAndExcludesUnrelatedZips() {
         val favorites = listOf(a, b) + (1..5).map { Selection(Pairing("hero$it", "1", "2"), "Missing") }
         save(null, "unassigned")
-        assertEquals(0, favorites.downloadedCount(library.list()))
+        assertEquals(0, favorites.downloaded(library.list()).size)
         save(a, "first")
         save(b, "second")
         injector.run(prepare(a, b), null, progress)
         val skins = library.list()
         assertEquals(2, skins.count { it.applied })
-        assertEquals(2, favorites.downloadedCount(skins))
+        assertEquals(listOf(a, b), favorites.downloaded(skins))
     }
 
     @Test fun libraryResolvesAllPairingsAndCustomZipsForTheSamePreview() {
@@ -56,7 +58,7 @@ class InjectionTest {
         assertEquals(setOf(a.pair, custom), entries.map { it.pair }.toSet())
         assertEquals(target, entries.single { it.pair == a.pair }.to)
         assertNull(entries.single { it.pair == custom }.from)
-        assertTrue(entries.all { it.selection(emptyMap()).saved(library.list())?.id == id })
+        assertTrue(entries.all { it.selection().saved(library.list())?.id == id })
     }
 
     @Test fun favoritesRestoreOnlyDistinctAppliedPairings() {
@@ -97,7 +99,26 @@ class InjectionTest {
     }
 
     private fun prepare(vararg items: Selection) =
-        injector.prepare(items.toList(), progress) { _, _, _ -> error("unexpected fetch") }
+        injector.prepare(items.toList(), progress)
+
+    @Test fun bulkProgressTracksSavedSkinsAndFiles() {
+        save(a, "one", "two")
+        save(b, "three")
+        val updates = mutableListOf<ProgressUpdate>()
+        val plan = injector.prepare(listOf(a, b)) { updates += it }
+        assertTrue(updates.all { it.stage == Stage.CHECK })
+        assertEquals("2/2 • Second", updates.last().skin)
+        updates.clear()
+        injector.run(plan, null) { updates += it }
+        val files = updates.filter { it.path.isNotEmpty() }
+        assertEquals(listOf(0, 25, 50), files.map { it.percent })
+        assertEquals(listOf("one.unity3d", "two.unity3d", "three.unity3d"), files.map { it.detail() })
+        assertEquals(100, updates.last().percent)
+        updates.clear()
+        library.restore(null) { updates += it }
+        assertTrue(updates.all { it.stage == Stage.RESTORE })
+        assertEquals(files.map { it.path }.toSet(), updates.map { it.path }.toSet())
+    }
 
     @Test fun everyConflictUsesTheSamePreferenceAndNeverOwnsTheSameFileTwice() {
         val shared = "h/heroshow_ip03_add"
@@ -137,17 +158,17 @@ class InjectionTest {
         assertTrue(library.ownedPaths(null).isEmpty())
     }
 
-    @Test fun onlyMissingDirectSourcesAreFetched() {
-        val page = Source("page", "https://example.org/")
-        val direct = page.copy(direct = true)
-        val request = a.copy(options = listOf(page, direct))
-        val plan = injector.prepare(listOf(request, b.copy(options = listOf(page))), progress) { item, source, _ ->
-            assertEquals(direct, source)
-            save(item, "new")
-        }
-        assertEquals(1, plan.steps.size)
-        assertTrue(plan.notes.single().contains("download page"))
-        assertEquals(plan.steps, prepare(request).steps)
+    @Test fun missingSelectionsCannotDownloadOrInjectEvenIfTheLibraryChanges() {
+        val first = save(a, "one")
+        val second = save(b, "two")
+        val batch = listOf(a, b).downloaded(library.list())
+        library.delete(second)
+        val plan = injector.prepare(batch, progress)
+        assertEquals(first, plan.steps.single().id)
+        assertTrue(plan.notes.single().contains("Download this skin first"))
+        injector.run(plan, null, progress)
+        assertTrue(library.list().single().applied)
+        assertNull(b.saved(library.list()))
     }
 
     @Test fun routineActionsAreQuietButSkippedAndFailedSkinsRemainVisible() {

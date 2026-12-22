@@ -44,19 +44,23 @@ internal fun FavoritesPage(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Favorites", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                 DestinationStatus(model, showGameReminder = false)
-                FavoriteActions(model, saved.map { it.selection(links) })
+                FavoriteActions(model, saved.map { it.selection() })
                 if (saved.isEmpty()) Text("Choose a skin in Heroes and tap Favorite.", color = Muted)
             }
         }
         items(saved, key = { it.hero.slug }) { entry ->
-            val item = entry.selection(links)
+            val item = entry.selection()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 GalleryTile(entry.to.image, entry.to.name, entry.hero.name, true,
-                    if (model.settings.showCounts) item.options.size else 0) {
+                    if (model.settings.showCounts) links[item.pair.key].orEmpty().size else 0) {
                     preview = entry.hero.slug
                 }
                 StartingLabel(entry)
-                SkinActions(model, item, item.saved(ui.skins), allowDelete = false)
+                val skin = item.saved(ui.skins)
+                if (skin != null) SkinActions(model, item, skin, allowDelete = false)
+                else OutlinedButton({ preview = entry.hero.slug }, Modifier.fillMaxWidth(), enabled = !ui.busy) {
+                    Text(if (links[item.pair.key].isNullOrEmpty()) "Add source" else "Download")
+                }
             }
         }
     }
@@ -75,7 +79,7 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
     val links by model.book.links.collectAsState()
     val options = links[pair.key].orEmpty()
     val state by model.ui.collectAsState()
-    val item = entry.selection(links)
+    val item = entry.selection()
     val saved = item.saved(state.skins)
     var browser by remember { mutableStateOf<Source?>(null) }
     var showSources by rememberSaveable(pair.key) { mutableStateOf(false) }
@@ -96,8 +100,8 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
                     Artwork(to.image, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp))
                         .background(Ink), ContentScale.Fit)
                     DestinationStatus(model)
-                    SkinActions(model, item, saved, allowDelete = false)
                     if (saved != null) {
+                        SkinActions(model, item, saved, allowDelete = false)
                         if (from != null && !saved.applied) Text("Downloaded. Delete to switch sources.", color = Muted)
                         PackageDetails(saved) {
                             if (from != null) TextButton({ showSources = !showSources }) {

@@ -6,11 +6,14 @@ import android.provider.OpenableColumns
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.drakegfx.storage.DownloadCancelled
+import com.example.drakegfx.storage.DownloadControl
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.Game
 import com.example.drakegfx.storage.GameAssets
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
+import com.example.drakegfx.storage.ProgressUpdate
 import com.example.drakegfx.storage.downloadZip
 import com.example.drakegfx.storage.BrowserRequest
 import com.example.drakegfx.storage.hashAndCopy
@@ -23,11 +26,11 @@ import kotlinx.coroutines.launch
 internal data class LibraryState(
     val skins: List<LocalSkin> = emptyList(),
     val operation: String = "",
-    val progress: Float? = null,
-    val path: String = "",
+    val progress: ProgressUpdate? = null,
     val report: List<String> = emptyList(),
     val failed: Boolean = false,
     val busy: Boolean = false,
+    val cancelling: Boolean = false,
     val target: Game? = null,
     val recovery: Boolean = false,
     val feedback: Boolean = false,
@@ -71,28 +74,33 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() = connection.close()
 
-    private fun save(
-        item: Selection, source: Source, progress: Progress, request: BrowserRequest? = null
-    ): Pair<String, List<String>> {
+    @Volatile private var activeDownload: DownloadControl? = null
+
+    fun download(item: Selection, source: Source, request: BrowserRequest? = null) = execute("Download") { progress ->
         require(source.direct == (request == null))
         check(item.saved(library.list()) == null) { "Already downloaded. Delete the saved copy to switch sources." }
         val cached = source.sha256
         if (cached != null && library.hasValid(cached)) {
             library.associate(cached, item.pair.key)
-            return cached to listOf("Already saved • reused the existing ZIP")
+            return@execute listOf("Already saved • reused the existing ZIP")
         }
-        var stored: String? = null
-        val files = downloadZip(request?.url ?: source.url, progress, request) { stream ->
-            library.importZip("${item.label} · ${source.name}.zip", stream, progress, source.sha256,
-                pairing = { item.pair.key }) { id ->
-                stored = id
+        val control = DownloadControl()
+        activeDownload = control
+        try {
+            downloadZip(request?.url ?: source.url, progress, request, control) { stream ->
+                library.importZip("${item.label} · ${source.name}.zip", stream, progress, source.sha256,
+                    pairing = { item.pair.key })
             }
+        } finally {
+            activeDownload = null
         }
-        return checkNotNull(stored) to files
     }
 
-    fun download(item: Selection, source: Source, request: BrowserRequest? = null) =
-        execute("Download") { save(item, source, it, request).second }
+    fun cancelDownload() {
+        val disconnect = activeDownload?.requestCancel() ?: return
+        state.update { if (it.busy) it.copy(cancelling = true) else it }
+        viewModelScope.launch(Dispatchers.IO) { disconnect() }
+    }
 
     fun dismissFeedback() {
         if (!state.value.busy) state.update { it.copy(feedback = false, review = null) }
@@ -100,9 +108,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     fun inject(items: List<Selection>) = execute("Inject") { progress ->
         val game = state.value.target
-        val plan = Injection(library, game).prepare(items, progress) { item, source, report ->
-            save(item, source, report).first
-        }
+        val plan = Injection(library, game).prepare(items, progress)
         if (plan.needsReview(settings.autoSkip)) throw ReviewNeeded(plan)
         runPlan(plan, progress)
     }
@@ -174,17 +180,18 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         if (state.value.busy) return
         val game = state.value.target
         val feedback = name != "Reading library"
-        state.value = state.value.copy(operation = name, busy = true, progress = null, path = "",
+        state.value = state.value.copy(operation = name, busy = true, cancelling = false, progress = null,
             report = emptyList(), failed = false, feedback = feedback, review = null)
         viewModelScope.launch(Dispatchers.IO) {
             synchronized(writer) {
                 try {
-                    val results = action { index, total, path ->
-                        state.update { it.copy(progress = if (total > 0) index.toFloat() / total else null, path = path) }
-                    }
+                    val results = action { update -> state.update { it.copy(progress = update) } }
                     state.value = LibraryState(library.list(game), name, report = results, target = game, feedback = feedback,
                         failed = name == "Inject" && results.any { it.startsWith("Stopped •") },
                         recovery = game != null && library.transactions(game).needsRecovery)
+                } catch (e: DownloadCancelled) {
+                    state.update { it.copy(operation = "Download cancelled", busy = false, cancelling = false,
+                        progress = null, report = listOf("Download cancelled")) }
                 } catch (e: ReviewNeeded) {
                     val refreshed = runCatching { library.list(game) }.getOrNull()
                     state.update { it.copy(busy = false, review = e.plan, skins = refreshed ?: it.skins, report = e.plan.notes) }

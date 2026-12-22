@@ -5,9 +5,9 @@ import com.example.drakegfx.storage.LocalSkin
 internal data class SkinEntry(val hero: Hero, val from: Look?, val to: Look) {
     val pair = Pairing(hero.slug, from?.id ?: "custom", to.id)
     val startingLabel get() = from?.let { "From ${it.startingName}" } ?: "Custom"
-    fun selection(links: Sources): Selection {
+    fun selection(): Selection {
         val label = if (from == null) to.name else "${from.startingName} → ${to.name}"
-        return Selection(pair, "${hero.name} · $label", links[pair.key].orEmpty())
+        return Selection(pair, "${hero.name} · $label")
     }
 }
 

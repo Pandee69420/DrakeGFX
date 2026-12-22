@@ -118,35 +118,26 @@ internal fun GameAction(
 @Composable
 internal fun FavoriteActions(model: LibraryModel, items: List<Selection>) {
     val ui by model.ui.collectAsState()
-    val batch = if (model.settings.autoDownload) items else items.filter { it.saved(ui.skins) != null }
+    val batch = items.downloaded(ui.skins)
     val applied = items.appliedIds(ui.skins)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        GameAction(model, "Inject all (${items.downloadedCount(ui.skins)})", Modifier.weight(1f),
+        GameAction(model, "Inject all (${batch.size})", Modifier.weight(1f),
             enabled = batch.isNotEmpty(), title = "Inject favorites?") { model.inject(batch) }
         GameAction(model, "Restore all (${applied.size})", Modifier.weight(1f),
             enabled = applied.isNotEmpty(), restore = true, title = "Restore applied favorites (${applied.size})?") {
             model.restore(applied)
         }
     }
-    if (!model.settings.autoDownload) Text("Downloaded favorites only", color = Muted)
 }
 
 @Composable
-internal fun SkinActions(model: LibraryModel, item: Selection, saved: LocalSkin?, allowDelete: Boolean = true) {
-    val applied = saved?.applied == true
-    val available = saved != null || item.options.any { it.direct }
-    if (available) {
-        val label = when {
-            applied -> "Restore"
-            saved == null -> "Download & inject"
-            else -> "Inject"
-        }
-        GameAction(model, label, Modifier.fillMaxWidth(), restore = applied, title = "$label ${item.label}?") {
-            if (saved != null && applied) model.restore(setOf(saved.id))
-            else model.inject(listOf(item))
-        }
-    } else Text(if (item.options.isEmpty()) "No sources yet" else "Download first", color = Muted)
-    if (saved != null && allowDelete) {
+internal fun SkinActions(model: LibraryModel, item: Selection, saved: LocalSkin, allowDelete: Boolean = true) {
+    val label = if (saved.applied) "Restore" else "Inject"
+    GameAction(model, label, Modifier.fillMaxWidth(), restore = saved.applied, title = "$label ${item.label}?") {
+        if (saved.applied) model.restore(setOf(saved.id))
+        else model.inject(listOf(item))
+    }
+    if (allowDelete) {
         DownloadControls(model, saved, item.label)
     }
 }

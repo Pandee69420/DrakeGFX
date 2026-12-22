@@ -72,7 +72,7 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                 }
                 if (entry != null) {
                     StartingLabel(entry)
-                    SkinActions(model, entry.selection(emptyMap()), skin, allowDelete = false)
+                    SkinActions(model, entry.selection(), skin, allowDelete = false)
                 } else {
                     Text("Assign in Heroes → Custom", color = Muted, style = MaterialTheme.typography.bodySmall,
                         minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -100,7 +100,7 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         entries.forEach { option ->
-                            TextButton({ openPair = option.pair.key }) { Text(option.selection(emptyMap()).label) }
+                            TextButton({ openPair = option.pair.key }) { Text(option.selection().label) }
                         }
                     }
                 }, confirmButton = { TextButton(close) { Text("Close") } })

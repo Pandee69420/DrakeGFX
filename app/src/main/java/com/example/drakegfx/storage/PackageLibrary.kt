@@ -19,7 +19,6 @@ internal fun File.clearPrivateTree() {
 }
 
 internal val packageId = Regex("[0-9a-f]{64}")
-internal typealias Progress = (Int, Int, String) -> Unit
 
 internal data class LocalSkin(
     val id: String,
@@ -105,7 +104,7 @@ internal class PackageLibrary(private val root: File) {
             val results = SkinArchive(file).use { archive ->
                 val assets = archive.plan()
                 assets.mapIndexed { index, asset ->
-                    progress(index, assets.size, asset.path)
+                    progress(ProgressUpdate(Stage.VERIFY, index, assets.size, asset.path))
                     archive.read(asset)
                     "Verified  ${asset.path}"
                 }

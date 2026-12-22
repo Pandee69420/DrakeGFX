@@ -6,11 +6,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.drakegfx.storage.ProgressUpdate
+import com.example.drakegfx.storage.Stage
 import com.example.drakegfx.ui.theme.Muted
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 internal fun LibraryState.successMessage(): String = when (operation) {
     "Delete" -> "Download deleted"
@@ -24,6 +30,7 @@ internal fun LibraryState.successMessage(): String = when (operation) {
     "Import" -> "Skin added to Library"
     "Assign" -> "Skin assigned"
     "Download" -> "Skin downloaded"
+    "Download cancelled" -> "Download cancelled"
     "Recovery" -> "Files recovered"
     "Inject" -> {
         val count = report.takeWhile { it != "File details" }.count { it.startsWith("Injected •") }
@@ -46,6 +53,68 @@ internal fun LibraryState.attention(): List<String> {
 }
 
 @Composable
+internal fun ProgressDialog(
+    operation: String, update: ProgressUpdate?, cancelling: Boolean, cancelDownload: () -> Unit
+) {
+    val title = when (update?.stage) {
+        Stage.DOWNLOAD -> "Downloading ZIP…"
+        Stage.VERIFY -> "Verifying ZIP…"
+        Stage.CHECK -> if (operation == "Restore") "Checking files…" else "Checking skins…"
+        Stage.BACKUP -> "Backing up files…"
+        Stage.INJECT -> "Injecting skins…"
+        Stage.RESTORE -> "Restoring files…"
+        null -> when (operation) {
+            "Download" -> "Downloading ZIP…"
+            "Import" -> "Adding skin…"
+            "Restore" -> "Restoring files…"
+            "Recovery" -> "Recovering files…"
+            "Inject" -> "Preparing skins…"
+            else -> "Updating library…"
+        }
+    }
+    AlertDialog(onDismissRequest = {}, confirmButton = {
+        if (update?.stage == Stage.DOWNLOAD) {
+            TextButton(cancelDownload, enabled = !cancelling) {
+                Text(if (cancelling) "Cancelling…" else "Cancel")
+            }
+        }
+    }, title = { Text(title) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (update != null && update.skin.isNotEmpty()) {
+                Text(update.skin, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val fraction = update?.fraction
+            if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth())
+            if (update != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (update.stage == Stage.DOWNLOAD) {
+                        Text(update.detail(), Modifier.weight(1f), color = Muted)
+                    } else {
+                        Text(update.detail(), Modifier.weight(1f), color = Muted,
+                            maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    }
+                    update.percent?.let {
+                        Text("$it%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    })
+}
+
+internal fun ProgressUpdate.detail(): String {
+    if (stage != Stage.DOWNLOAD) return path.substringAfterLast('/')
+    fun mb(bytes: Int) = String.format(Locale.getDefault(), "%.2f MB", bytes / 1_000_000.0)
+    return when {
+        total > 0 -> "${mb(done)} / ${mb(total)}"
+        done > 0 -> "${mb(done)} downloaded"
+        else -> "Connecting…"
+    }
+}
+
+@Composable
 internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
     val context = LocalContext.current
     val review = ui.review
@@ -54,25 +123,7 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
         // A quick local action shouldn't flash a progress dialog.
         var visible by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { delay(350); visible = true }
-        if (visible) AlertDialog(onDismissRequest = {}, confirmButton = {}, title = {
-            Text(when (ui.operation) {
-                "Download" -> "Downloading skin…"
-                "Import" -> "Adding skin…"
-                "Restore" -> "Restoring files…"
-                "Recovery" -> "Recovering files…"
-                "Inject" -> "Applying skins…"
-                else -> "Updating library…"
-            })
-        }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val fraction = ui.progress
-                if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else LinearProgressIndicator({ fraction }, Modifier.fillMaxWidth())
-                val step = ui.path.substringBefore('\n')
-                if (ui.operation == "Inject" && (step.startsWith("Checking ") || step.startsWith("Injecting "))) Text(step, color = Muted)
-                else if (fraction != null) Text("${(fraction * 100).toInt()}%", color = Muted)
-            }
-        })
+        if (visible) ProgressDialog(ui.operation, ui.progress, ui.cancelling, model::cancelDownload)
         return
     }
     val issues = remember(ui.report) { ui.attention() }

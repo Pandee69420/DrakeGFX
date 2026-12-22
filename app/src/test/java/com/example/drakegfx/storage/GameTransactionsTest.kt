@@ -13,7 +13,7 @@ import java.util.zip.ZipOutputStream
 class GameTransactionsTest {
     @get:Rule val temp = TemporaryFolder()
     private val library get() = PackageLibrary(temp.root.resolve("private"))
-    private val noop: Progress = { _, _, _ -> }
+    private val noop: Progress = {}
     private val a = "Art/android/unit.unity3d"
     private val b = "Audio/android/unit.bnk"
 
@@ -113,7 +113,7 @@ class GameTransactionsTest {
         assertThrows(IllegalArgumentException::class.java) { library.applyGame(conflict, game.edition, game, noop) }
         val tx = library.transactions(game.edition)
         assertThrows(IOException::class.java) {
-            tx.restore(null, game) { n, _, _ -> if (n == 3) throw IOException("Injected failure") }
+            tx.restore(null, game) { if (it.done == 3) throw IOException("Injected failure") }
         }
         assertFalse(tx.needsRecovery)
         assertEquals("first", game.original.readText())
@@ -160,8 +160,8 @@ class GameTransactionsTest {
         val tx = library.transactions(game.edition)
         game.disconnectAfterWrite = true
         assertThrows(IOException::class.java) {
-            tx.restore(id, game) { index, _, _ ->
-                if (index == 2) game.original.writeText("update after preflight")
+            tx.restore(id, game) {
+                if (it.done == 2) game.original.writeText("update after preflight")
             }
         }
         assertTrue(tx.needsRecovery)
@@ -240,7 +240,7 @@ class GameTransactionsTest {
         val ids = setOf(first, second)
         assertThrows(IllegalStateException::class.java) { tx.restoreSelected(emptySet(), game, noop) }
         assertThrows(IOException::class.java) {
-            tx.restoreSelected(ids, game) { index, _, _ -> if (index == 3) throw IOException("Interrupted") }
+            tx.restoreSelected(ids, game) { if (it.done == 3) throw IOException("Interrupted") }
         }
         assertEquals("first", game.original.readText())
         assertEquals("second", game.root.resolve(b).readText())

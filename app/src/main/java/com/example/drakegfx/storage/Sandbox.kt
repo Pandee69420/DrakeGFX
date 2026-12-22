@@ -106,7 +106,7 @@ internal class Sandbox(private val root: File) {
             val record = stage.resolve("records/$id").ensureDirectory()
             val manifest = assets.mapIndexed { index, asset ->
                 val path = asset.path
-                progress(index, assets.size, path)
+                progress(ProgressUpdate(Stage.INJECT, index, assets.size, path))
                 atPath(path) {
                     val target = stage.resolve("assets/$path")
                     val original = if (target.exists()) {
@@ -137,7 +137,7 @@ internal class Sandbox(private val root: File) {
             for ((key, entries) in records) {
                 val record = stage.resolve("records/$key")
                 for ((path, installed, original) in entries) {
-                    progress(results.size, total, path)
+                    progress(ProgressUpdate(Stage.RESTORE, results.size, total, path))
                     atPath(path) {
                         val target = stage.resolve("assets/$path")
                         val current = if (Files.notExists(target.toPath())) ABSENT else target.sha256()

@@ -16,7 +16,7 @@ class PackageLibraryTest {
     private val library get() = PackageLibrary(temp.root)
     private val tree get() = temp.root.resolve("test/current")
     private val assets get() = tree.resolve("assets")
-    private val noop: Progress = { _, _, _ -> }
+    private val noop: Progress = {}
     private val a = "Art/android/model.unity3d"
     private val b = "Audio/android/music.bnk"
 
@@ -156,7 +156,7 @@ class PackageLibraryTest {
     @Test fun interruptedApplyAndRestoreLeaveSnapshotIntact() {
         val original = seed(a, "original")
         val id = save("a", a, b)
-        val fail: Progress = { index, _, _ -> if (index == 1) throw IOException("interrupted") }
+        val fail: Progress = { if (it.done == 1) throw IOException("interrupted") }
         assertThrows(IOException::class.java) { library.apply(id, fail) }
         assertEquals("original", original.readText())
         assertFalse(library.list().single().applied)

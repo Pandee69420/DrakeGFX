@@ -39,7 +39,7 @@ class BrowserTest {
         save.performClick()
         val request = compose.runOnIdle { checkNotNull(captured) }
         val library = PackageLibrary(directory.root)
-        val progress: Progress = { _, _, _ -> }
+        val progress: Progress = {}
         downloadZip(request.url, progress, request) {
             library.importZip("browser.zip", it, progress, source.sha256, pairing = { key })
         }

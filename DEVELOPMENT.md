@@ -1,5 +1,21 @@
 # DrakeGFX development
 
+## Explicit ZIP downloads and cancellation · 22 December 2026
+
+Inject and Inject all use saved ZIPs only. The Favorites count and batch come from the same downloaded pairings. Missing favorites open the source picker, and the preview offers Inject once the ZIP is saved. The automatic download preference and combined action were removed. Injection receives no source links or download callback and checks the Library again before writing.
+
+Direct downloads and browser transfers offer Cancel while connecting and receiving bytes. Each transfer tracks its current HTTPS connection across redirects. A cancellation interrupts the connection on an IO worker and stops the stream before verification. The existing import cleanup removes staged data. Once the stream reaches EOF, verification takes over and cancellation closes. Imports, injection and restore keep running without a cancel action.
+
+The Gradle wrapper built both debug APKs. All 42 JVM tests and 10 offline Android tests passed. Lint reported zero errors and one existing update warning. Tests covered a simulated stalled read, cancellation at the last chunk, cleanup and retry, and an unsaved direct-link favorite on a temporary emulator. Live network cancellation remains unverified. No game files were touched.
+
+## Download and file progress · 22 December 2026
+
+The shared progress dialog shows downloaded and total decimal MB to two decimal places alongside a bar and whole percentage. If the server omits the total, the dialog shows downloaded MB with an indeterminate bar. Direct downloads and browser captures use the same byte counter. Verification has its own stage and percentage.
+
+ProgressUpdate carries the stage, completed work, total, asset path and optional skin label. Injection gives each planned skin equal weight and includes the backup phase for game destinations. The dialog keeps the batch position and skin name visible alongside the current filename and percentage. Restore also shows the filename. Fast file operations can finish between screen updates. Full per-file results remain available in Settings.
+
+The Gradle wrapper built the debug and Android test APKs. All 40 JVM tests and eight offline Android tests passed. Lint reported zero errors and one existing Compose plugin update warning. Tests covered known, unknown and truncated download lengths, batch progress and dialog transitions. A temporary emulator showed filenames and percentages during injection and restore of a synthetic 1,400-file sandbox ZIP. No live network downloads or game changes were performed.
+
 ## Lime and graphite actions · 22 December 2026
 
 Inject and Inject all stay lime. Restore and Restore all use graphite (`#3B4049`) with light text (`#F4F6F9`) across Favorites, Library, Custom and previews. Disabled restore controls use a dimmer neutral fill and text. The Material 3 secondary palette stays blue for Applied labels, headers, destination indicators, Settings and restore confirmations.

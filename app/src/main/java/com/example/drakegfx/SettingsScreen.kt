@@ -20,8 +20,6 @@ import com.example.drakegfx.ui.theme.*
 internal class AppSettings(private val prefs: SharedPreferences) {
     var showCounts by mutableStateOf(prefs.getBoolean("showCounts", true))
         private set
-    var autoDownload by mutableStateOf(prefs.getBoolean("autoDownload", true))
-        private set
 
     var autoSkip by mutableStateOf(prefs.getBoolean("autoSkip", true))
         private set
@@ -34,11 +32,6 @@ internal class AppSettings(private val prefs: SharedPreferences) {
     fun showSourceCounts(enabled: Boolean) {
         prefs.edit { putBoolean("showCounts", enabled) }
         showCounts = enabled
-    }
-
-    fun downloadMissing(enabled: Boolean) {
-        prefs.edit { putBoolean("autoDownload", enabled) }
-        autoDownload = enabled
     }
 }
 
@@ -85,9 +78,6 @@ internal fun PreferencesCard(settings: AppSettings) {
         Text("Preferences", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         SettingSwitch("Show source counts", "Display the number of download sources on skin cards.",
             settings.showCounts, settings::showSourceCounts)
-        HorizontalDivider(color = Muted.copy(alpha = .18f))
-        SettingSwitch("Download missing favorites", "Allow Inject all to download missing ZIPs from direct links.",
-            settings.autoDownload, settings::downloadMissing)
         HorizontalDivider(color = Muted.copy(alpha = .18f))
         SettingSwitch("Always skip files with conflicts",
             "Keep files from the first skin. Turn off to review all overlaps before injecting.",
