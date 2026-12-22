@@ -49,7 +49,7 @@ internal fun CustomSkins(hero: Hero, model: LibraryModel) {
     }
     val unassigned = ui.skins.filter { it.pairings.isEmpty() }
     if (unassigned.isNotEmpty()) {
-        Text("Previously imported", color = Iris)
+        Text("Previously imported", color = MaterialTheme.colorScheme.secondary)
         unassigned.forEach { skin ->
             Text(skin.name)
             OutlinedButton({ model.assign(hero, skin.id) }, enabled = !ui.busy) {
@@ -63,7 +63,7 @@ internal fun CustomSkins(hero: Hero, model: LibraryModel) {
 internal fun DestinationStatus(model: LibraryModel, showGameReminder: Boolean = true) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
-    Text("Destination  ·  ${ui.target?.label ?: "Sandbox"}", color = Iris)
+    Text("Destination  ·  ${ui.target?.label ?: "Sandbox"}", color = MaterialTheme.colorScheme.secondary)
     when {
         ui.recovery -> Text("Open Library to recover the interrupted operation.", color = MaterialTheme.colorScheme.error)
         ui.target == null -> Text("Sandbox leaves your game unchanged.", color = Muted)
@@ -76,7 +76,7 @@ internal fun DestinationStatus(model: LibraryModel, showGameReminder: Boolean = 
 @Composable
 internal fun GameAction(
     model: LibraryModel, label: String, modifier: Modifier = Modifier,
-    enabled: Boolean = true, secondary: Boolean = false, recovery: Boolean = false,
+    enabled: Boolean = true, restore: Boolean = false, recovery: Boolean = false,
     title: String = label, action: () -> Unit
 ) {
     val ui by model.ui.collectAsState()
@@ -86,21 +86,32 @@ internal fun GameAction(
         (target == null || (target in status.games && status.granted))
     var confirming by remember(target, title) { mutableStateOf(false) }
     val click = { if (target == null) action() else confirming = true }
-    val padding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-    if (secondary) {
-        OutlinedButton(click, modifier, enabled = ready, contentPadding = padding) {
-            Text(label, textAlign = TextAlign.Center)
-        }
-    } else {
-        Button(click, modifier, enabled = ready, contentPadding = padding) {
-            Text(label, textAlign = TextAlign.Center)
-        }
+    val scheme = MaterialTheme.colorScheme
+    Button(
+        click, modifier, enabled = ready,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+        colors = if (restore) ButtonDefaults.buttonColors(
+            containerColor = Graphite,
+            contentColor = OnGraphite,
+            disabledContainerColor = scheme.onSurface.copy(alpha = .065f),
+            disabledContentColor = scheme.onSurface.copy(alpha = .42f)
+        ) else ButtonDefaults.buttonColors(
+            disabledContainerColor = scheme.primary.copy(alpha = .16f),
+            disabledContentColor = scheme.primary.copy(alpha = .72f)
+        )
+    ) {
+        Text(label, textAlign = TextAlign.Center)
     }
     if (confirming && target != null) {
         AlertDialog(onDismissRequest = { confirming = false }, title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = { Text("${target.label} • ${status.games[target] ?: "Unavailable"}\n\nClose the game first. Continue only with authorized cosmetic changes. Restore before updating the game or uninstalling DrakeGFX.") },
             dismissButton = { TextButton({ confirming = false }) { Text("Cancel") } },
-            confirmButton = { TextButton({ confirming = false; action() }, enabled = ready) { Text("Confirm") } })
+            confirmButton = {
+                TextButton({ confirming = false; action() }, enabled = ready,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = if (restore) scheme.secondary else scheme.primary
+                    )) { Text("Confirm") }
+            })
     }
 }
 
@@ -113,7 +124,7 @@ internal fun FavoriteActions(model: LibraryModel, items: List<Selection>) {
         GameAction(model, "Inject all (${items.downloadedCount(ui.skins)})", Modifier.weight(1f),
             enabled = batch.isNotEmpty(), title = "Inject favorites?") { model.inject(batch) }
         GameAction(model, "Restore all (${applied.size})", Modifier.weight(1f),
-            enabled = applied.isNotEmpty(), secondary = true, title = "Restore applied favorites (${applied.size})?") {
+            enabled = applied.isNotEmpty(), restore = true, title = "Restore applied favorites (${applied.size})?") {
             model.restore(applied)
         }
     }
@@ -130,7 +141,7 @@ internal fun SkinActions(model: LibraryModel, item: Selection, saved: LocalSkin?
             saved == null -> "Download & inject"
             else -> "Inject"
         }
-        GameAction(model, label, Modifier.fillMaxWidth(), title = "$label ${item.label}?") {
+        GameAction(model, label, Modifier.fillMaxWidth(), restore = applied, title = "$label ${item.label}?") {
             if (saved != null && applied) model.restore(setOf(saved.id))
             else model.inject(listOf(item))
         }

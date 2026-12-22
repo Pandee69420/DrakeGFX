@@ -1,5 +1,11 @@
 # DrakeGFX development
 
+## Lime and graphite actions · 22 December 2026
+
+Inject and Inject all stay lime. Restore and Restore all use graphite (`#3B4049`) with light text (`#F4F6F9`) across Favorites, Library, Custom and previews. Disabled restore controls use a dimmer neutral fill and text. The Material 3 secondary palette stays blue for Applied labels, headers, destination indicators, Settings and restore confirmations.
+
+The user selected graphite from five emulator previews using sandbox fixtures. The final debug and Android test APKs built successfully. All 36 JVM tests passed. Lint reported zero errors and one existing Compose plugin update warning. Seven offline Android tests passed before the graphite adjustment and were not rerun afterward.
+
 ## Favorites, Library and conflict preferences · 22 December 2026
 
 Favorites reserves two lines for the starting skin so actions line up. Inject all still counts downloaded favorites, including applied ones. Restore all counts distinct applied ZIPs for the exact favorite pairings on the selected destination, including custom entries. A ZIP shared by multiple pairings has one applied record. Restoring it affects all of its pairings. Library's Restore all continues to cover every applied skin on that destination.

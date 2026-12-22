@@ -8,7 +8,12 @@ import androidx.compose.ui.graphics.Color
 private val colors = darkColorScheme(
     primary = Lime,
     onPrimary = Ink,
-    secondary = Iris,
+    primaryContainer = Color(0xFF2B3B1B),
+    onPrimaryContainer = Lime,
+    secondary = SkyBlue,
+    onSecondary = Ink,
+    secondaryContainer = Color(0xFF1D3854),
+    onSecondaryContainer = Color(0xFFD2E8FF),
     background = Ink,
     surface = Panel,
     surfaceContainerHigh = Color(0xFF242C39),

@@ -85,7 +85,7 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
             shape = RoundedCornerShape(24.dp), color = Panel) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${hero.name}  /  ${to.label}", Modifier.weight(1f), color = Iris,
+                    Text("${hero.name}  /  ${to.label}", Modifier.weight(1f), color = MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.titleSmall)
                     TextButton(dismiss) { Text("Close") }
                 }

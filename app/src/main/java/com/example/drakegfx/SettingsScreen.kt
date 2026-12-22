@@ -123,7 +123,7 @@ internal fun DestinationCard(ui: LibraryState, status: Connection, select: (Game
             Text("${game.label}  •  ${status.games[game] ?: "Not detected"}", color = Muted,
                 style = MaterialTheme.typography.bodySmall)
         }
-        ui.target?.let { Text(it.destination, color = Iris, style = MaterialTheme.typography.bodySmall) }
+        ui.target?.let { Text(it.destination, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -131,7 +131,7 @@ internal fun DestinationCard(ui: LibraryState, status: Connection, select: (Game
 internal fun ServiceCard(status: Connection, connection: ShizukuConnection) {
     PanelCard {
         Text("Shizuku", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Text(status.service, color = Iris)
+        Text(status.service, color = MaterialTheme.colorScheme.secondary)
         Text("Permission • ${status.permission}", color = Muted)
         Text("Shizuku is only needed to change game files.",
             color = Muted, style = MaterialTheme.typography.bodySmall)

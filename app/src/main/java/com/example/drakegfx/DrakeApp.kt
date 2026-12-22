@@ -135,7 +135,7 @@ internal fun GalleryTile(file: String?, name: String, tag: String, favorite: Boo
                          count: Int = 0, click: () -> Unit) {
     Box(Modifier.fillMaxWidth().aspectRatio(.68f).clip(round).background(Panel).clickable(onClick = click)) {
         if (file != null) Artwork(file, Modifier.matchParentSize())
-        else Text("ZIP", Modifier.align(Alignment.Center), color = Iris, fontWeight = FontWeight.Bold)
+        else Text("ZIP", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
         if (favorite || count > 0) {
             Text(listOfNotNull(if (favorite) "★" else null, if (count > 0) "↓ $count" else null).joinToString("  "),
                 Modifier.align(Alignment.TopEnd).padding(7.dp).background(Ink.copy(alpha = .87f), round)
@@ -185,7 +185,7 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(hero.lanes, color = Iris, fontWeight = FontWeight.SemiBold)
+                Text(hero.lanes, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                 Text(hero.profile, color = Muted)
                 HorizontalDivider(color = Panel, modifier = Modifier.padding(vertical = 6.dp))
                 Text("Skins", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -197,7 +197,7 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
                 if (custom) CustomSkins(hero, model)
                 else if (picking) Text("Choose your starting skin", color = Lime)
                 else {
-                    Text("Starting skin  •  ${source.startingName}", color = Iris)
+                    Text("Starting skin  •  ${source.startingName}", color = MaterialTheme.colorScheme.secondary)
                     Text("Choose a skin to see sources or save a favorite." +
                         if (model.settings.showCounts) " ↓ shows the source count." else "", color = Muted)
                 }

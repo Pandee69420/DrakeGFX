@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,7 +47,7 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                 Text("Saved skins", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (applied > 0) {
                     GameAction(model, "Restore all ($applied)", Modifier.widthIn(min = 132.dp),
-                        secondary = true, title = "Restore all applied skins?") { model.restore(null) }
+                        restore = true, title = "Restore all applied skins?") { model.restore(null) }
                 }
             }
         }
@@ -66,7 +65,8 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                     openId = skin.id
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (skin.applied) "Applied" else "Saved", color = if (skin.applied) Lime else Iris,
+                    Text(if (skin.applied) "Applied" else "Saved",
+                        color = if (skin.applied) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.labelMedium)
                     Text(skin.bytes.mib(), color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
@@ -76,7 +76,9 @@ internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
                 } else {
                     Text("Assign in Heroes → Custom", color = Muted, style = MaterialTheme.typography.bodySmall,
                         minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (skin.applied) GameAction(model, "Restore", Modifier.fillMaxWidth()) { model.restore(setOf(skin.id)) }
+                    if (skin.applied) GameAction(model, "Restore", Modifier.fillMaxWidth(), restore = true) {
+                        model.restore(setOf(skin.id))
+                    }
                 }
             }
         }
@@ -114,8 +116,9 @@ internal fun Brand(target: Game?) {
         Text("Drake", fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Text("GFX", color = Lime, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
-        Text(target?.label?.uppercase() ?: "SANDBOX", Modifier.background(Iris.copy(alpha = .12f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp), color = Iris, fontWeight = FontWeight.Bold,
+        val accent = MaterialTheme.colorScheme.secondary
+        Text(target?.label?.uppercase() ?: "SANDBOX", Modifier.background(accent.copy(alpha = .12f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp), color = accent, fontWeight = FontWeight.Bold,
             fontSize = 11.sp, letterSpacing = 1.sp)
     }
 }
@@ -133,13 +136,13 @@ private fun Long.mib() = "%.1f MiB".format(this / 1048576.0)
 @Composable
 private fun Summary(ui: LibraryState) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(
-        Brush.linearGradient(listOf(Color(0xFF302F4C), Color(0xFF1C2332))), RoundedCornerShape(20.dp)
+        Brush.linearGradient(listOf(MaterialTheme.colorScheme.secondaryContainer, Panel)), RoundedCornerShape(20.dp)
     ).padding(16.dp)) {
         val title = @Composable {
             Column {
                 Text("Skin library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(ui.target?.let { "Managing skins for ${it.label}." } ?: "Sandbox changes stay inside DrakeGFX.",
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFD2D5E5))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }
         val stats = @Composable {
