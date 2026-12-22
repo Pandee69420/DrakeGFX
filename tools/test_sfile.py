@@ -18,7 +18,7 @@ class SFileTest(unittest.TestCase):
         self.assertEqual(match("Martis Luckybox to AOT", self.roster), "martis:584:587")
 
     def test_reject_ambiguous_and_unrelated(self):
-        for name in ["Backup Martis", "Martis AOT - Starlight", "Default - Martis Starlight",
+        for name in ["Natan Starlight - Elite", "Backup Martis", "Martis AOT - Starlight", "Default - Martis Starlight",
                      "Martis AOT - AOT", "Dyrroth KOF - Default Recall", "Miya Legend - Martis Basic"]:
             self.assertIsNone(match(name, self.roster), name)
 
@@ -28,7 +28,8 @@ class SFileTest(unittest.TestCase):
             entries = [o for o in options if o["name"].startswith(PREFIX)]
             self.assertLessEqual(len(entries), 1)
             for option in entries:
-                self.assertEqual(match(option["name"].removeprefix(PREFIX + " · "), self.roster), key)
+                title = option["name"].removeprefix(PREFIX + " · ")
+                self.assertEqual(match(title, self.roster, option["url"]), key)
                 self.assertRegex(option["url"], r"^https://sfile\.co/[a-zA-Z0-9]+$")
                 self.assertNotIn(option["url"], seen)
                 self.assertNotIn("sha256", option)

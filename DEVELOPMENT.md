@@ -1,5 +1,19 @@
 # DrakeGFX development
 
+## Catalogue and recent skin releases · 23 December 2026
+
+The offline roster has 134 heroes and 1,105 appearances including defaults. [MLBBDex](https://github.com/achedon12/mlbb/tree/e25f3968dc407fbd98559d10a2e3c698a984ba6d) adds Dori with her default Shepherd of Smiles, portrait and banner, and lists Fredrinn as Tank first. The snapshot has no new alternate skin IDs.
+
+The 12 additions in [skin_releases.json](tools/skin_releases.json) cover Aamon, Aurora, Bane, Dori, Faramis, Kadita, Khufra, Lesley, Lylia, Natan, Valentina and Zilong. Each record links to supporting evidence and the preview image. Use [MLBB Pulse](https://mlbbpulse.ru/en/events) to discover events, then check names and availability against publisher announcements and original-server notes. [MOONTON confirmed both Avatar skins](https://en.moonton.com/news/402.html). Katara remains labelled Announced pending confirmation of availability. The [M7 delay](https://esports.gg/news/mobile-legends-bang-bang/m7-skins-delayed/) overrides the earlier Lapu-Lapu and Grock schedule.
+
+The importer appends reviewed records using persistent DrakeGFX keys prefixed with `event-`. These keys are local to the catalogue. If a future upstream release matches by name, generation stops for reconciliation so favorites and saved pairings keep their keys. Preview files live in the roster folder under `<hero>-<id>.<extension>`. Check artwork permissions before redistribution. No new ZIP sources were added. Four older Natan listings that specify only Elite refer to Chaos Hunter. The SFile importer recognizes those exact file IDs and rejects ambiguous new Elite listings now that Tempus Admiral shares the tier.
+
+The December 21 data sync omitted 19 previously listed skins and their art. The importer merges by hero slug and skin ID, using current records first and retaining older entries for compatibility with saved favorites, Library associations and 88 existing source pairings. The [website gallery](https://github.com/achedon12/mlbb/blob/e25f3968dc407fbd98559d10a2e3c698a984ba6d/src/lib/hero-skins.ts) also counts standalone illustrations that lack a catalogue ID and may depict existing skins under alternate names. These are excluded from pairing choices. Download sources are unchanged.
+
+To reproduce, save the [December 22 archive](https://codeload.github.com/achedon12/mlbb/zip/e25f3968dc407fbd98559d10a2e3c698a984ba6d) as `build/v11/dex.zip` and the [December 14 archive](https://codeload.github.com/achedon12/mlbb/zip/f87524ba1b0af913142fd9f88c5251838326c019) as `build/dex.zip`. Run `python tools/catalogue.py build/v11/dex.zip build/dex.zip` from the project root.
+
+Both debug APKs built. All 42 JVM, 12 offline Android and three Python tests passed. Verification covered opening Seabreeze Whimsy from Dori search, decoding all 1,223 images in the built APK, preserving all prior appearance records and resolving all 2,102 existing source pairings. Lint reported no issues. No live game operations were performed.
+
 ## Device ZIPs for catalogue skins · 22 December 2026
 
 Unsaved catalogue pairings offer Import ZIP from device above the source list, including when no links exist. The shared Android document picker and Library import path validate and save the ZIP under the selected pairing. Custom imports still use the hero and archive ID. Injection remains a separate action.
@@ -121,7 +135,7 @@ Validation included the actual Dyrroth default to Orochi Chris GitHub download o
 
 Heroes is the new start page. Role filters include Fighters and match secondary roles. Hero profiles summarize specialties, damage, attack style, lanes and region. Default to skin uses the default appearance. Skin to skin lets the user select another starting appearance and preview a different target. Packages keeps existing management and testing controls separate. No download links have been supplied. Download stays disabled. Future authorized links should be keyed by hero slug, source appearance ID and target appearance ID.
 
-The offline snapshot includes 133 heroes and 1,092 appearances including defaults. Source data and images come from [MLBBDex](https://github.com/achedon12/mlbb/tree/f87524ba1b0af913142fd9f88c5251838326c019). To regenerate, run `python tools/catalogue.py build/dex.zip` with the [pinned source archive](https://codeload.github.com/achedon12/mlbb/zip/f87524ba1b0af913142fd9f88c5251838326c019). The importer maps defaults by ID, uses portraits and fills twelve missing previews from corresponding illustrations. Hero descriptions are generated from factual attributes. The community snapshot may differ from specific game builds.
+The initial offline snapshot included 133 heroes and 1,092 appearances including defaults. Source data and images came from [MLBBDex](https://github.com/achedon12/mlbb/tree/f87524ba1b0af913142fd9f88c5251838326c019). See the December 23 refresh above for current regeneration instructions. The importer maps defaults by ID, uses portraits and fills twelve missing previews from corresponding illustrations. Hero descriptions are generated from factual attributes. The community snapshot may differ from specific game builds.
 
 Data adapted from [Mobile Legends Wiki](https://mobilelegends.fandom.com) under CC BY-SA via MLBBDex. Upstream notices are bundled with the assets. Moonton retains artwork rights. Check redistribution permissions before public release.
 

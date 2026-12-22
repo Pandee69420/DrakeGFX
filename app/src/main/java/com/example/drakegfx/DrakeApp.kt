@@ -254,10 +254,11 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
 private fun Credits() {
     val uri = LocalUriHandler.current
     Column {
-        Text("Catalogue adapted from MLBBDex and Mobile Legends Wiki. Artwork © Moonton. Independent fan project.",
+        Text("Catalogue adapted from MLBBDex, Mobile Legends Wiki, MLBB announcements and MLBB Pulse. Artwork © Moonton and respective owners. Independent fan project.",
             color = Muted, style = MaterialTheme.typography.bodySmall)
         FlowRow {
             TextButton({ uri.openUri("https://github.com/achedon12/mlbb") }) { Text("MLBBDex") }
+            TextButton({ uri.openUri("https://mlbbpulse.ru/en/events") }) { Text("MLBB Pulse") }
             TextButton({ uri.openUri("https://mobilelegends.fandom.com") }) { Text("Wiki") }
             TextButton({ uri.openUri("https://creativecommons.org/licenses/by-sa/3.0/") }) { Text("CC BY-SA") }
         }

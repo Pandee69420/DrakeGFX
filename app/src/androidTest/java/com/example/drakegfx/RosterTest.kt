@@ -70,8 +70,20 @@ class RosterTest {
     @Test fun offlineRosterHasUniqueSkinsAndReadableArt() {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val heroes = assets.roster()
-        assertEquals(133, heroes.distinctBy { it.slug }.size)
-        assertEquals(1092, heroes.sumOf { it.skins.size })
+        assertEquals(134, heroes.distinctBy { it.slug }.size)
+        assertEquals(1105, heroes.sumOf { it.skins.size })
+        val dori = heroes.single { it.slug == "dori" }
+        assertEquals("1341", dori.skins.first().id)
+        assertEquals("Shepherd of Smiles", dori.skins.first().name)
+        assertEquals("Basic · Seabreeze Whimsy", dori.skins.single { it.id == "event-seabreeze-whimsy" }.startingName)
+        for ((slug, name) in mapOf("lylia" to "Dragon Charmer", "zilong" to "Aang", "kadita" to "Katara")) {
+            val hero = heroes.single { it.slug == slug }
+            val skin = hero.skins.single { it.name == name }
+            val pair = Pairing(slug, hero.skins.first().id, skin.id)
+            assertEquals(skin, hero.entry(pair, null)?.to)
+        }
+        assertEquals("dori.webp", dori.banner)
+        assertTrue(heroes.single { it.slug == "julian" }.skins.any { it.id == "1168" })
         val dyrroth = heroes.single { it.slug == "dyrroth" }.skins
         assertEquals("Default · Prince of the Abyss", dyrroth.single { it.id == "851" }.startingName)
         assertEquals("Basic · Scalebore", dyrroth.single { it.id == "852" }.startingName)

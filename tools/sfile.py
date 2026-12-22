@@ -92,8 +92,15 @@ def index(heroes):
     return result
 
 
-def match(title, roster):
+# These four uploads predate Tempus Admiral, Natan's second Elite skin.
+# Only the original file IDs can disambiguate their old tier-only names.
+NATAN_CHAOS_HUNTER = {"9jwp5ikmOI9", "4bYbzX70UEt", "30aG0gFP7q2", "vU6n7tuP19Z"}
+
+
+def match(title, roster, url=""):
     text = re.sub(r"\s*\(\d+\)$", "", title.lower())
+    if url.removeprefix("https://sfile.co/") in NATAN_CHAOS_HUNTER:
+        text = re.sub(r"\belite\b", "chaos hunter", text)
     text = re.sub(r"^(?:\d+\.(?!\d)\s*|-\s*)", "", text)
     text = re.sub(r"\b(no pw|fix update|updated?|revamped?|revamp|new|fix ui|v\d+|optimized|fixed|fix|skin|script)\b", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -148,7 +155,7 @@ def main():
     listings = dict(pages(args.fetch))
     selected, skipped = {}, []
     for url, title in listings.items():
-        key = match(title, roster)
+        key = match(title, roster, url)
         if key and url not in known:
             selected.setdefault(key, (url, title))
         else:

@@ -1,0 +1,98 @@
+[
+  {
+    "hero": "aamon",
+    "id": "event-falcon-of-light",
+    "name": "Falcon of Light",
+    "label": "Special",
+    "reference": "https://t.me/Mobilelegendsgameofficial/9154",
+    "artwork": "https://pbs.twimg.com/media/Gdebbr1XQAAyTtM.jpg"
+  },
+  {
+    "hero": "aurora",
+    "id": "event-emerald-luminary",
+    "name": "Emerald Luminary",
+    "label": "Elite",
+    "reference": "https://www.dearplayers.com/en-US/updates/mobile-legends-bang-bang/2123748206916067351",
+    "artwork": "https://pbs.twimg.com/media/HXiW-hVbcAAzy_f.jpg"
+  },
+  {
+    "hero": "bane",
+    "id": "event-mr-krabs",
+    "name": "Mr. Krabs",
+    "label": "SpongeBob SquarePants",
+    "reference": "https://www.reddit.com/r/MobileLegendsGame/comments/1xky75x/november_2026_event_update_patch_notes_org_server/",
+    "artwork": "https://mlbbpulse.ru/images/events/bane-mr-krabs.webp"
+  },
+  {
+    "hero": "dori",
+    "id": "event-seabreeze-whimsy",
+    "name": "Seabreeze Whimsy",
+    "label": "Common",
+    "reference": "https://www.reddit.com/r/MobileLegendsGame/comments/1ycydtx/december_2026_event_update_patch_notes_org_server/",
+    "artwork": "https://pbs.twimg.com/media/HYC17wlagAAznBF.jpg"
+  },
+  {
+    "hero": "faramis",
+    "id": "event-starseer-bishop",
+    "name": "Starseer Bishop",
+    "label": "Special",
+    "reference": "https://www.youtube.com/watch?v=3UUTNvfop48",
+    "artwork": "https://mlbbpulse.ru/images/events/faramis-starseer-bishop.jpg"
+  },
+  {
+    "hero": "kadita",
+    "id": "event-katara",
+    "name": "Katara",
+    "label": "Avatar · Announced",
+    "reference": "https://en.moonton.com/news/402.html",
+    "artwork": "https://mlbbpulse.ru/images/events/kadita-katara.jpg"
+  },
+  {
+    "hero": "khufra",
+    "id": "event-count-of-curses",
+    "name": "Count of Curses",
+    "label": "S43",
+    "reference": "https://mlbbguide.app/tr/content/3774759?channelId=2693844",
+    "artwork": "https://mlbbpulse.ru/images/events/khufra-count-of-curses.jpg"
+  },
+  {
+    "hero": "lesley",
+    "id": "event-eye-of-the-sands",
+    "name": "Eye of the Sands",
+    "label": "S43 First Recharge",
+    "reference": "https://www.reddit.com/r/MobileLegendsGame/comments/1ycydtx/december_2026_event_update_patch_notes_org_server/",
+    "artwork": "https://mlbbpulse.ru/images/events/lesley-eyes-of-the-sand.jpg"
+  },
+  {
+    "hero": "lylia",
+    "id": "event-dragon-charmer",
+    "name": "Dragon Charmer",
+    "label": "Collector",
+    "reference": "https://www.youtube.com/watch?v=b20gC44wbH4",
+    "artwork": "https://mlbbpulse.ru/images/events/lylia-dragon-charmer.webp"
+  },
+  {
+    "hero": "natan",
+    "id": "event-tempus-admiral",
+    "name": "Tempus Admiral",
+    "label": "Elite",
+    "reference": "https://www.youtube.com/watch?v=3UUTNvfop48",
+    "artwork": "https://mlbbpulse.ru/images/events/natan-free.webp"
+  },
+  {
+    "hero": "valentina",
+    "id": "event-jewel-of-envy",
+    "name": "Jewel of Envy",
+    "label": "Mythic",
+    "reference": "https://mlbbguide.app/tr/content/3774759?channelId=2693844",
+    "artwork": "https://mlbbpulse.ru/images/events/valentina-mythic.jpg"
+  },
+  {
+    "hero": "zilong",
+    "id": "event-aang",
+    "name": "Aang",
+    "label": "Avatar",
+    "reference": "https://www.youtube.com/watch?v=aoyvDPDunq4",
+    "artwork": "https://mlbbpulse.ru/images/events/sun-aang.jpg"
+  }
+]

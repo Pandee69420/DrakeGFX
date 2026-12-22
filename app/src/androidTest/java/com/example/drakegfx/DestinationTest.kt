@@ -6,11 +6,14 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.hasText
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.example.drakegfx.storage.Game
 import com.example.drakegfx.ui.theme.DrakeGFXTheme
 import org.junit.Rule
@@ -31,6 +34,19 @@ class DestinationTest {
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Skin Manager for MLBB").assertDoesNotExist()
         compose.onNodeWithText("Search heroes").assertExists()
+    }
+
+    @Test fun doriBasicSkinOpensWithoutABundledDownload() {
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
+        compose.setContent { DrakeGFXTheme { DrakeApp(model) } }
+        compose.waitUntil(10_000) { model.heroes.value != null }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Search heroes").performTextInput("Dori")
+        compose.onNode(hasText("Dori") and hasText("Mage")).performClick()
+        compose.onNode(hasText("Seabreeze Whimsy") and hasText("Basic")).performScrollTo().performClick()
+        compose.onNodeWithText("Import ZIP from device").assertExists()
+        compose.onNodeWithText("Download sources").assertDoesNotExist()
+        compose.onNodeWithText("☆ Favorite").assertExists()
     }
 
     @Test fun missingDirectFavoriteOnlyOpensTheSourcePicker() {
