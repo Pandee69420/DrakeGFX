@@ -197,11 +197,13 @@ class PackageLibraryTest {
         val selena = saved.getValue("Selena").id
         library.apply(martis, noop)
         library.apply(dyrroth, noop)
-        assertEquals(3, library.apply(selena, noop).count { it.startsWith("Skipped conflict") })
+        val warning = assertThrows(AssetConflict::class.java) { library.apply(selena, noop) }
+        assertEquals(3, library.apply(selena, noop, warning.paths).count { it.startsWith("Skipped conflict") })
         library.restore(dyrroth, noop)
         assertEquals(257, library.restore(null, noop).size)
         library.apply(selena, noop)
-        val report = library.apply(dyrroth, noop)
+        val reverse = assertThrows(AssetConflict::class.java) { library.apply(dyrroth, noop) }
+        val report = library.apply(dyrroth, noop, reverse.paths)
         assertEquals(3, report.count { it.startsWith("Skipped conflict") })
         assertEquals(64, library.restore(dyrroth, noop).size)
         assertEquals(206, library.restore(selena, noop).size)

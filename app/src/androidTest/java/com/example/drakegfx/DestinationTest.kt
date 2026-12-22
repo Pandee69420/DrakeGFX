@@ -27,6 +27,9 @@ class DestinationTest {
         counts.assertIsOn().performClick().assertIsOff()
         downloads.assertIsOn()
         check(!AppSettings(prefs).showCounts && AppSettings(prefs).autoDownload)
+        val skip = compose.onNodeWithText("Always skip files with conflicts")
+        skip.assertIsOn().performClick().assertIsOff()
+        check(!AppSettings(prefs).autoSkip)
         downloads.performClick().assertIsOff()
         check(!AppSettings(prefs).autoDownload)
     }

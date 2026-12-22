@@ -14,10 +14,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.drakegfx.ui.theme.*
+
+@Composable
+internal fun StartingLabel(entry: SkinEntry) {
+    Text(entry.startingLabel, color = Muted, style = MaterialTheme.typography.bodySmall,
+        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
 
 @Composable
 internal fun FavoritesPage(
@@ -28,13 +35,7 @@ internal fun FavoritesPage(
     val ui by model.ui.collectAsState()
     val saved = heroes.mapNotNull { hero ->
         val pair = favorites[hero.slug] ?: return@mapNotNull null
-        if (pair.from == "custom") {
-            val skin = ui.skins.find { pair.key in it.pairings } ?: return@mapNotNull null
-            return@mapNotNull Triple(hero, hero.custom(skin), Look(skin.id, skin.name, "Custom", hero.skins.first().image))
-        }
-        val source = hero.skins.find { it.id == pair.from } ?: return@mapNotNull null
-        val target = hero.skins.find { it.id == pair.to } ?: return@mapNotNull null
-        Triple(hero, model.selection(hero, source, target), target)
+        hero.entry(pair, ui.skins.find { pair.key in it.pairings })
     }
     LazyVerticalGrid(GridCells.Adaptive(154.dp), Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PaddingValues(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -43,46 +44,38 @@ internal fun FavoritesPage(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Favorites", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
                 DestinationStatus(model, showGameReminder = false)
-                InjectAll(model, saved.map { it.second })
+                FavoriteActions(model, saved.map { it.selection(links) })
                 if (saved.isEmpty()) Text("Choose a skin in Heroes and tap Favorite.", color = Muted)
             }
         }
-        items(saved, key = { it.first.slug }) { (hero, item, target) ->
-            val key = item.pair.key
-            val source = hero.skins.find { it.id == item.pair.from }
+        items(saved, key = { it.hero.slug }) { entry ->
+            val item = entry.selection(links)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                GalleryTile(target.image, target.name, hero.name, true,
-                    if (model.settings.showCounts) links[key].orEmpty().size else 0) {
-                    preview = hero.slug
+                GalleryTile(entry.to.image, entry.to.name, entry.hero.name, true,
+                    if (model.settings.showCounts) item.options.size else 0) {
+                    preview = entry.hero.slug
                 }
-                Text(source?.let { "From ${it.startingName}" } ?: "Custom", color = Muted, style = MaterialTheme.typography.bodySmall)
+                StartingLabel(entry)
                 SkinActions(model, item, item.saved(ui.skins), allowDelete = false)
             }
         }
     }
-    saved.find { it.first.slug == preview }?.let { (hero, item, target) ->
-        val source = hero.skins.find { it.id == item.pair.from }
-        if (source != null) SkinPreview(hero, source, target, model) { preview = null }
-        else AlertDialog(onDismissRequest = { preview = null }, title = { Text(hero.name) },
-            text = { Text(target.name) },
-            confirmButton = { TextButton({ model.choices.toggle(item.pair); preview = null }) { Text("Remove favorite") } },
-            dismissButton = { TextButton({ preview = null }) { Text("Close") } })
+    saved.find { it.hero.slug == preview }?.let { entry ->
+        SkinPreview(entry, model) { preview = null }
     }
 }
 
 @Composable
-internal fun SkinPreview(
-    hero: Hero, from: Look, to: Look, model: LibraryModel,
-    dismiss: () -> Unit
-) {
-    val pair = Pairing(hero.slug, from.id, to.id)
+internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> Unit) {
+    val (hero, from, to) = entry
+    val pair = entry.pair
     val choices by model.choices.favorites.collectAsState()
     val current = choices[hero.slug]
     val selected = current == pair
     val links by model.book.links.collectAsState()
     val options = links[pair.key].orEmpty()
     val state by model.ui.collectAsState()
-    val item = model.selection(hero, from, to)
+    val item = entry.selection(links)
     val saved = item.saved(state.skins)
     var browser by remember { mutableStateOf<Source?>(null) }
     var showSources by rememberSaveable(pair.key) { mutableStateOf(false) }
@@ -99,17 +92,21 @@ internal fun SkinPreview(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(to.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("${from.startingName}  →  ${to.name}", color = Muted)
+                    if (from != null) Text("${from.startingName}  →  ${to.name}", color = Muted)
                     Artwork(to.image, Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(16.dp))
                         .background(Ink), ContentScale.Fit)
                     DestinationStatus(model)
-                    SkinActions(model, item, saved)
+                    SkinActions(model, item, saved, allowDelete = false)
                     if (saved != null) {
-                        TextButton({ showSources = !showSources }) {
-                            Text(if (showSources) "Hide sources" else "View sources")
+                        if (from != null && !saved.applied) Text("Downloaded. Delete to switch sources.", color = Muted)
+                        PackageDetails(saved) {
+                            if (from != null) TextButton({ showSources = !showSources }) {
+                                Text(if (showSources) "Hide sources" else "View sources")
+                            }
+                            DownloadControls(model, saved, item.label)
                         }
                     } else if (options.isNotEmpty()) Text("Download sources", fontWeight = FontWeight.Bold)
-                    if (saved == null || showSources) {
+                    if (from != null && (saved == null || showSources)) {
                         options.forEach { option ->
                             Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {
                                 Text(option.name, fontWeight = FontWeight.SemiBold)

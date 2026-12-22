@@ -23,6 +23,14 @@ internal class AppSettings(private val prefs: SharedPreferences) {
     var autoDownload by mutableStateOf(prefs.getBoolean("autoDownload", true))
         private set
 
+    var autoSkip by mutableStateOf(prefs.getBoolean("autoSkip", true))
+        private set
+
+    fun skipConflicts(enabled: Boolean) {
+        prefs.edit { putBoolean("autoSkip", enabled) }
+        autoSkip = enabled
+    }
+
     fun showSourceCounts(enabled: Boolean) {
         prefs.edit { putBoolean("showCounts", enabled) }
         showCounts = enabled
@@ -80,6 +88,10 @@ internal fun PreferencesCard(settings: AppSettings) {
         HorizontalDivider(color = Muted.copy(alpha = .18f))
         SettingSwitch("Download missing favorites", "Allow Inject all to download missing ZIPs from direct links.",
             settings.autoDownload, settings::downloadMissing)
+        HorizontalDivider(color = Muted.copy(alpha = .18f))
+        SettingSwitch("Always skip files with conflicts",
+            "Keep files from the first skin. Turn off to review all overlaps before injecting.",
+            settings.autoSkip, settings::skipConflicts)
     }
 }
 

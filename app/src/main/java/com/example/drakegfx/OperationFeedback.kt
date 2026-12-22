@@ -25,11 +25,10 @@ internal fun LibraryState.successMessage(): String = when (operation) {
     "Assign" -> "Skin assigned"
     "Download" -> "Skin downloaded"
     "Recovery" -> "Files recovered"
-    "Apply" -> if (report.all { it.startsWith("Skipped conflict  ") }) "No changes needed" else "Skin applied"
     "Inject" -> {
         val count = report.takeWhile { it != "File details" }.count { it.startsWith("Injected •") }
         when (count) {
-            0 -> if (report.any { it.startsWith("Already shared •") }) "No changes needed" else "Already applied"
+            0 -> if (report.any { it.startsWith("All files conflict •") }) "All files skipped due to conflicts" else "Already applied"
             1 -> "Skin applied"
             else -> "$count skins applied"
         }
@@ -42,8 +41,8 @@ internal fun LibraryState.attention(): List<String> {
     val warnings = report.filter { it.startsWith("Cleanup pending") }
     if (operation != "Inject") return warnings
     return warnings + report.takeWhile { it != "File details" }.filterNot {
-        it.startsWith("Injected •") || it.startsWith("Already applied •") || it.startsWith("Already shared •")
-    }.map { if (it.startsWith("All files conflict")) it.substringBefore('\n') else it }
+        it.startsWith("Injected •") || it.startsWith("Already applied •") || it.startsWith("All files conflict •")
+    }
 }
 
 @Composable
@@ -61,7 +60,7 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
                 "Import" -> "Adding skin…"
                 "Restore" -> "Restoring files…"
                 "Recovery" -> "Recovering files…"
-                "Apply", "Inject" -> "Applying skins…"
+                "Inject" -> "Applying skins…"
                 else -> "Updating library…"
             })
         }, text = {
@@ -96,8 +95,15 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (review != null) {
                 item { Text("Earlier skins keep their files. Skipping shared files may change how a skin looks or sounds.") }
-                items(review.warnings) { Text("${it.label} · ${it.conflicts.size} shared") }
-                items(review.notes) { Text(it.substringBefore('\n')) }
+                items(review.warnings) {
+                    val detail = when {
+                        it in review.fullyBlocked -> "All files conflict"
+                        it.conflicts.size == 1 -> "1 conflict"
+                        else -> "${it.conflicts.size} conflicts"
+                    }
+                    Text("${it.label} · $detail")
+                }
+                items(review.notes.filterNot { it.startsWith("All files conflict •") }) { Text(it.substringBefore('\n')) }
             } else {
                 items(issues) { Text(it) }
             }
@@ -110,9 +116,9 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
                 }
             }
         }
-    }, dismissButton = { if (review != null) TextButton(dismiss) { Text("Cancel") } },
+    }, dismissButton = { if (review != null && review.steps.isNotEmpty()) TextButton(dismiss) { Text("Cancel") } },
         confirmButton = {
-            if (review != null) TextButton(model::acceptReview) { Text("Skip shared files and inject") }
+            if (review != null && review.steps.isNotEmpty()) TextButton(model::acceptReview) { Text("Skip conflicts and inject") }
             else TextButton(dismiss) { Text("Done") }
         })
 }

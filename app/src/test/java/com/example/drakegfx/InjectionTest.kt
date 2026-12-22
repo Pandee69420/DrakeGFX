@@ -45,6 +45,40 @@ class InjectionTest {
         assertEquals(2, favorites.downloadedCount(skins))
     }
 
+    @Test fun libraryResolvesAllPairingsAndCustomZipsForTheSamePreview() {
+        val default = Look("1", "Original", "Default", "original.webp")
+        val target = Look("2", "Special", "Epic", "special.webp")
+        val hero = Hero("a", "Hero", "", emptyList(), "", "", "", listOf(default, target))
+        val id = save(a, "saved")
+        val custom = Pairing("a", "custom", id)
+        library.associate(id, custom.key)
+        val entries = library.list().single().entries(listOf(hero))
+        assertEquals(setOf(a.pair, custom), entries.map { it.pair }.toSet())
+        assertEquals(target, entries.single { it.pair == a.pair }.to)
+        assertNull(entries.single { it.pair == custom }.from)
+        assertTrue(entries.all { it.selection(emptyMap()).saved(library.list())?.id == id })
+    }
+
+    @Test fun favoritesRestoreOnlyDistinctAppliedPairings() {
+        val first = save(a, "first")
+        library.associate(first, b.pair.key)
+        val other = save(Selection(Pairing("a", "2", "3"), "Other pairing"), "other")
+        val customId = save(null, "custom")
+        val custom = Selection(Pairing("c", "custom", customId), "Custom")
+        library.associate(customId, custom.pair.key)
+        val items = listOf(a, b, custom, Selection(Pairing("d", "1", "2"), "Missing"))
+        library.apply(other, progress)
+        assertTrue(items.appliedIds(library.list()).isEmpty())
+        assertThrows(IllegalStateException::class.java) { library.restoreSelected(emptySet(), progress) }
+        library.apply(first, progress)
+        library.apply(customId, progress)
+        val ids = items.appliedIds(library.list())
+        assertEquals(setOf(first, customId), ids)
+        library.restoreSelected(ids, progress)
+        assertEquals(other, library.list().single { it.applied }.id)
+        assertTrue(items.appliedIds(library.list()).isEmpty())
+    }
+
     @Test fun duplicatesRequireDeletionEvenAfterRestart() {
         val first = save(a, "original")
         assertEquals(first, a.saved(PackageLibrary(folder.root).list())?.id)
@@ -65,21 +99,24 @@ class InjectionTest {
     private fun prepare(vararg items: Selection) =
         injector.prepare(items.toList(), progress) { _, _, _ -> error("unexpected fetch") }
 
-    @Test fun sharedBackgroundNeedsNoReviewAndNeverOwnsTheSameFileTwice() {
+    @Test fun everyConflictUsesTheSamePreferenceAndNeverOwnsTheSameFileTwice() {
         val shared = "h/heroshow_ip03_add"
         save(a, shared, "a")
         val second = save(b, shared.uppercase(), "b")
         val plan = prepare(a, b)
-        assertTrue(plan.warnings.isEmpty())
+        assertTrue(plan.needsReview(autoSkip = false))
+        assertFalse(plan.needsReview(autoSkip = true))
         val results = injector.run(plan, null, progress)
         assertTrue(LibraryState(operation = "Inject", report = results).attention().isEmpty())
         assertEquals(1, library.restore(second, progress).size)
-        assertEquals(1, prepare(b).steps.single().blocked.paths.size)
-        assertTrue(prepare(b).warnings.isEmpty())
+        assertEquals(1, prepare(b).warnings.single().conflicts.size)
         val only = Selection(Pairing("c", "1", "2"), "Shared only")
-        val id = save(only, shared)
-        assertTrue(prepare(only).steps.isEmpty())
-        assertTrue(library.apply(id, progress).single().startsWith("Skipped conflict"))
+        save(only, shared)
+        val full = prepare(only)
+        assertTrue(full.steps.isEmpty())
+        assertTrue(full.needsReview(autoSkip = false))
+        assertFalse(full.needsReview(autoSkip = true))
+        assertTrue(LibraryState(operation = "Inject", report = full.notes).attention().isEmpty())
         assertFalse(only.saved(library.list())!!.applied)
     }
 
@@ -87,7 +124,8 @@ class InjectionTest {
         val first = save(a, "shared", "h/heroshow_ip03_add", "a")
         save(b, "shared", "h/heroshow_ip03_add", "b")
         val plan = prepare(a, b)
-        assertEquals(listOf("Art/android/shared.unity3d"), plan.warnings.single().conflicts)
+        assertEquals(listOf("Art/android/shared.unity3d", "Art/android/h/heroshow_ip03_add.unity3d"),
+            plan.warnings.single().conflicts)
         assertTrue(library.list().none { it.applied })
         injector.run(plan, null, progress)
         assertTrue(library.list().all { it.applied })

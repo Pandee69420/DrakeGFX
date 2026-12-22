@@ -73,7 +73,7 @@ internal class GameTransactions(private val root: File) {
         val saved = activeIds()
         require(packageId.matches(id) && id !in saved) { "Already applied" }
         val owned = saved.flatMap { records(active.resolve(it)) }
-        val (assets, skipped) = archive.available(id, owned.map { it.path }, approved)
+        val (assets, skipped) = archive.available(owned.map { it.path }, approved)
         if (assets.isEmpty()) return skipped
         staging.ensureDirectory().resolve("ids").writeText(id)
         val lines = assets.mapIndexed { index, asset ->
@@ -91,10 +91,12 @@ internal class GameTransactions(private val root: File) {
         return skipped + publish(game, progress, applying = true)
     }
 
-    fun restore(id: String?, game: GameAssets, progress: Progress): List<String> {
+    fun restore(id: String?, game: GameAssets, progress: Progress) =
+        restoreSelected(id?.let { setOf(it) }, game, progress)
+
+    fun restoreSelected(ids: Set<String>?, game: GameAssets, progress: Progress): List<String> {
         check(!needsRecovery) { "Recover the interrupted operation first" }
-        val selected = activeIds().filter { id == null || it == id }
-        check(selected.isNotEmpty()) { "Nothing to restore" }
+        val selected = activeIds().selectForRestore(ids)
         val entries = selected.flatMap { records(active.resolve(it)) }
         val verified = mutableSetOf<String>()
         entries.forEachIndexed { i, item ->

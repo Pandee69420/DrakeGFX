@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.ui.theme.*
@@ -72,50 +74,83 @@ internal fun DestinationStatus(model: LibraryModel, showGameReminder: Boolean = 
 }
 
 @Composable
-private fun ready(model: LibraryModel): Boolean {
+internal fun GameAction(
+    model: LibraryModel, label: String, modifier: Modifier = Modifier,
+    enabled: Boolean = true, secondary: Boolean = false, recovery: Boolean = false,
+    title: String = label, action: () -> Unit
+) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
-    return !ui.busy && !ui.recovery && (ui.target == null || (ui.target in status.games && status.granted))
+    val target = ui.target
+    val ready = enabled && !ui.busy && ui.recovery == recovery &&
+        (target == null || (target in status.games && status.granted))
+    var confirming by remember(target, title) { mutableStateOf(false) }
+    val click = { if (target == null) action() else confirming = true }
+    val padding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+    if (secondary) {
+        OutlinedButton(click, modifier, enabled = ready, contentPadding = padding) {
+            Text(label, textAlign = TextAlign.Center)
+        }
+    } else {
+        Button(click, modifier, enabled = ready, contentPadding = padding) {
+            Text(label, textAlign = TextAlign.Center)
+        }
+    }
+    if (confirming && target != null) {
+        AlertDialog(onDismissRequest = { confirming = false }, title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = { Text("${target.label} • ${status.games[target] ?: "Unavailable"}\n\nClose the game first. Continue only with authorized cosmetic changes. Restore before updating the game or uninstalling DrakeGFX.") },
+            dismissButton = { TextButton({ confirming = false }) { Text("Cancel") } },
+            confirmButton = { TextButton({ confirming = false; action() }, enabled = ready) { Text("Confirm") } })
+    }
 }
 
 @Composable
-internal fun InjectAll(model: LibraryModel, items: List<Selection>) {
+internal fun FavoriteActions(model: LibraryModel, items: List<Selection>) {
     val ui by model.ui.collectAsState()
     val batch = if (model.settings.autoDownload) items else items.filter { it.saved(ui.skins) != null }
-    Button({ model.inject(batch) }, Modifier.fillMaxWidth(), enabled = ready(model) && batch.isNotEmpty()) {
-        Text("Inject all (${items.downloadedCount(ui.skins)})  •  ${ui.target?.label ?: "Sandbox"}")
+    val applied = items.appliedIds(ui.skins)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GameAction(model, "Inject all (${items.downloadedCount(ui.skins)})", Modifier.weight(1f),
+            enabled = batch.isNotEmpty(), title = "Inject favorites?") { model.inject(batch) }
+        GameAction(model, "Restore all (${applied.size})", Modifier.weight(1f),
+            enabled = applied.isNotEmpty(), secondary = true, title = "Restore applied favorites (${applied.size})?") {
+            model.restore(applied)
+        }
     }
     if (!model.settings.autoDownload) Text("Downloaded favorites only", color = Muted)
 }
 
 @Composable
 internal fun SkinActions(model: LibraryModel, item: Selection, saved: LocalSkin?, allowDelete: Boolean = true) {
-    val ui by model.ui.collectAsState()
-    var deleting by rememberSaveable(item.pair.key) { mutableStateOf(false) }
     val applied = saved?.applied == true
     val available = saved != null || item.options.any { it.direct }
     if (available) {
-        Button({
-            if (saved != null && applied) model.restore(saved.id)
+        val label = when {
+            applied -> "Restore"
+            saved == null -> "Download & inject"
+            else -> "Inject"
+        }
+        GameAction(model, label, Modifier.fillMaxWidth(), title = "$label ${item.label}?") {
+            if (saved != null && applied) model.restore(setOf(saved.id))
             else model.inject(listOf(item))
-        }, Modifier.fillMaxWidth(), enabled = ready(model)) {
-            Text(when {
-                applied -> "Restore"
-                saved == null -> "Download & inject"
-                else -> "Inject"
-            })
         }
     } else Text(if (item.options.isEmpty()) "No sources yet" else "Download first", color = Muted)
     if (saved != null && allowDelete) {
-        if (item.pair.from != "custom") {
-            Text("Downloaded. Delete to switch sources.", color = Muted)
-        }
-        if (applied) Text("Restore before deleting.", color = Muted)
-        else TextButton({ deleting = true }, enabled = !ui.busy) { Text("Delete download", color = MaterialTheme.colorScheme.error) }
-        if (deleting) AlertDialog(onDismissRequest = { deleting = false },
-            title = { Text("Delete download?") },
-            text = { Text(saved.deletionNotice(item.label)) },
-            dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
-            confirmButton = { TextButton({ deleting = false; model.remove(saved.id) }) { Text("Delete") } })
+        DownloadControls(model, saved, item.label)
     }
+}
+
+@Composable
+internal fun DownloadControls(model: LibraryModel, saved: LocalSkin, title: String) {
+    val ui by model.ui.collectAsState()
+    var deleting by rememberSaveable(saved.id) { mutableStateOf(false) }
+    if (saved.applied) Text("Restore before deleting.", color = Muted)
+    else TextButton({ deleting = true }, enabled = !ui.busy) {
+        Text("Delete download", color = MaterialTheme.colorScheme.error)
+    }
+    if (deleting) AlertDialog(onDismissRequest = { deleting = false },
+        title = { Text("Delete download?") },
+        text = { Text(saved.deletionNotice(title)) },
+        dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } },
+        confirmButton = { TextButton({ deleting = false; model.remove(saved.id) }) { Text("Delete") } })
 }

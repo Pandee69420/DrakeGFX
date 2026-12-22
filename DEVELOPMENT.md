@@ -1,5 +1,17 @@
 # DrakeGFX development
 
+## Favorites, Library and conflict preferences · 22 December 2026
+
+Favorites reserves two lines for the starting skin so actions line up. Inject all still counts downloaded favorites, including applied ones. Restore all counts distinct applied ZIPs for the exact favorite pairings on the selected destination, including custom entries. A ZIP shared by multiple pairings has one applied record. Restoring it affects all of its pairings. Library's Restore all continues to cover every applied skin on that destination.
+
+Both storage backends validate the selected IDs before restoring the group in one sandbox snapshot or game journal. Only an explicit full restore uses a null selection. Empty and stale selections cannot expand to a full restore.
+
+Library uses an adaptive grid across the screen. Tap artwork for the same preview and favorite controls as Heroes and Favorites, including file details and deletion. For ZIPs with multiple pairings, choose which one to open. Custom ZIPs use the hero artwork. Assign legacy ZIPs in Heroes → Custom. Live game actions request confirmation separately from conflict review.
+
+Settings → Always skip files with conflicts defaults to on. All injection entry points use the same preflight. The first skin keeps its files and later skins only receive available paths. Fully blocked skins stay unapplied. Settings retains the last operation's details. With the switch off, review covers every overlap, including file/directory conflicts and all three formerly exempt files. Skipping files can change the appearance or sound of a skin.
+
+The Gradle wrapper built the debug and Android test APKs. All 36 JVM tests and seven offline Android tests passed. Lint reported zero errors and one existing Compose plugin update warning. Sandbox checks on phone and tablet layouts verified aligned actions, Library preview and favorite changes, conflict review for previously exempt files, and selective restore. With six favorites among seven applied ZIPs, Favorites restored six and left the other applied. No live game operations or online downloads were tested in this iteration.
+
 ## Restore after game updates · 22 December 2026
 
 Restore and Restore all now release the selected skins even when every file has already changed or disappeared. Both the sandbox and game backends restore or remove a file only if it still matches the injected bytes. They leave original, missing and externally changed files alone. Settings shows the per-file results. A successful restore clears the selected destination's applied records and backups, keeping saved ZIPs, pairings, favorites and other destinations intact. Reinjection backs up the current game files.
@@ -14,7 +26,7 @@ The Gradle wrapper built the debug APK and all 33 JVM tests passed with no skips
 
 The header and standard, round and monochrome launcher icons share the DrakeGFX vector mark. The debug APK built successfully and the lime mark on the dark background was verified in the emulator app drawer.
 
-## Shared skin files
+## Shared skin files · Historical behavior superseded by conflict preferences
 
 When two skins include the same file at `Art/android/h/heroshow_ip03_add.unity3d`, `AstcInPack/UI/android/Atlas_Hero_Head.unity3d` or `UI/android/Atlas_Hero_Head.unity3d`, the first applied skin keeps ownership. Later skins skip these exact paths without prompting. Matching ignores case. All other overlaps require review, including file/directory collisions. Details retain the skipped paths. Restoring the original owner restores its backup without transferring ownership to another skin.
 

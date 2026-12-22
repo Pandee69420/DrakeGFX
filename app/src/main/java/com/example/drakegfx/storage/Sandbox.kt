@@ -100,7 +100,7 @@ internal class Sandbox(private val root: File) {
         val owned = active()
         require(packageId.matches(id) && id !in owned) { "Already applied" }
         val existing = owned.flatMap { changes(it) }
-        val (assets, skipped) = archive.available(id, existing.map { it.path }, approved)
+        val (assets, skipped) = archive.available(existing.map { it.path }, approved)
         if (assets.isEmpty()) return skipped
         return skipped + transaction { stage ->
             val record = stage.resolve("records/$id").ensureDirectory()
@@ -128,10 +128,8 @@ internal class Sandbox(private val root: File) {
         }
     }
 
-    fun restore(id: String?, progress: Progress): List<String> {
-        val owned = active()
-        check(id == null || id in owned) { "Skin is not applied" }
-        val records = owned.filter { id == null || id == it }.associateWith { changes(it) }
+    fun restoreSelected(ids: Set<String>?, progress: Progress): List<String> {
+        val records = active().selectForRestore(ids).associateWith { changes(it) }
         val total = records.values.sumOf { it.size }
         check(total > 0) { "Nothing to restore" }
         return transaction { stage ->

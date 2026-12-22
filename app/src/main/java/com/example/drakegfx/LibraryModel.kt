@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.Game
 import com.example.drakegfx.storage.GameAssets
-import com.example.drakegfx.storage.AssetConflict
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
 import com.example.drakegfx.storage.downloadZip
@@ -31,7 +30,6 @@ internal data class LibraryState(
     val busy: Boolean = false,
     val target: Game? = null,
     val recovery: Boolean = false,
-    val conflict: AssetConflict? = null,
     val feedback: Boolean = false,
     val review: InjectionPlan? = null
 )
@@ -73,12 +71,6 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     override fun onCleared() = connection.close()
 
-    fun selection(hero: Hero, from: Look, to: Look): Selection {
-        val pair = Pairing(hero.slug, from.id, to.id)
-        val options = book.links.value[pair.key].orEmpty()
-        return Selection(pair, "${hero.name} · ${from.startingName} → ${to.name}", options)
-    }
-
     private fun save(
         item: Selection, source: Source, progress: Progress, request: BrowserRequest? = null
     ): Pair<String, List<String>> {
@@ -111,7 +103,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         val plan = Injection(library, game).prepare(items, progress) { item, source, report ->
             save(item, source, report).first
         }
-        if (plan.warnings.isNotEmpty()) throw ReviewNeeded(plan)
+        if (plan.needsReview(settings.autoSkip)) throw ReviewNeeded(plan)
         runPlan(plan, progress)
     }
 
@@ -161,19 +153,10 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         return withGameAccess(context, game, action)
     }
 
-    fun cancelConflict() = state.update { it.copy(conflict = null) }
-
-    fun apply(id: String, approved: List<String>? = null) = execute("Apply") { progress ->
-        check(library.list().any { it.id == id && it.pairings.isNotEmpty() }) { "Assign a hero first" }
+    fun restore(ids: Set<String>?) = execute("Restore") { progress ->
         val game = state.value.target
-        if (game == null) library.apply(id, progress, approved)
-        else access(game) { library.applyGame(id, game, it, progress, approved) }
-    }
-
-    fun restore(id: String?) = execute("Restore") { progress ->
-        val game = state.value.target
-        if (game == null) library.restore(id, progress)
-        else access(game) { library.transactions(game).restore(id, it, progress) }
+        if (game == null) library.restoreSelected(ids, progress)
+        else access(game) { library.transactions(game).restoreSelected(ids, it, progress) }
     }
 
     fun recover() = execute("Recovery") {
@@ -192,7 +175,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         val game = state.value.target
         val feedback = name != "Reading library"
         state.value = state.value.copy(operation = name, busy = true, progress = null, path = "",
-            report = emptyList(), failed = false, conflict = null, feedback = feedback, review = null)
+            report = emptyList(), failed = false, feedback = feedback, review = null)
         viewModelScope.launch(Dispatchers.IO) {
             synchronized(writer) {
                 try {
@@ -204,9 +187,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
                         recovery = game != null && library.transactions(game).needsRecovery)
                 } catch (e: ReviewNeeded) {
                     val refreshed = runCatching { library.list(game) }.getOrNull()
-                    state.update { it.copy(busy = false, review = e.plan, skins = refreshed ?: it.skins) }
-                } catch (e: AssetConflict) {
-                    state.update { it.copy(busy = false, feedback = false, conflict = e) }
+                    state.update { it.copy(busy = false, review = e.plan, skins = refreshed ?: it.skins, report = e.plan.notes) }
                 } catch (e: Exception) {
                     val message = e.message ?: e.javaClass.simpleName
                     val refreshed = runCatching { library.list(game) }.getOrNull()

@@ -230,6 +230,27 @@ class GameTransactionsTest {
         assertEquals("new version", game.original.readText())
     }
 
+    @Test fun selectedRestoreUsesOneJournalAndLeavesOtherSkinsApplied() {
+        val game = TestAssets(Game.INDIA)
+        val first = save("first", a)
+        val second = save("second", b)
+        val other = save("other", "Art/other.unity3d")
+        for (id in listOf(first, second, other)) library.applyGame(id, game.edition, game, noop)
+        val tx = library.transactions(game.edition)
+        val ids = setOf(first, second)
+        assertThrows(IllegalStateException::class.java) { tx.restoreSelected(emptySet(), game, noop) }
+        assertThrows(IOException::class.java) {
+            tx.restoreSelected(ids, game) { index, _, _ -> if (index == 3) throw IOException("Interrupted") }
+        }
+        assertEquals("first", game.original.readText())
+        assertEquals("second", game.root.resolve(b).readText())
+        tx.restoreSelected(ids, game, noop)
+        assertEquals(setOf(other), tx.activeIds())
+        assertEquals("other", game.root.resolve("Art/other.unity3d").readText())
+        assertEquals("India", game.original.readText())
+        assertFalse(game.root.resolve(b).exists())
+    }
+
     @Test fun partialApplyKeepsOwnershipSeparateInEitherRestoreOrder() {
         val game = TestAssets(Game.INDIA)
         val first = save("first", a)
@@ -306,7 +327,11 @@ class GameTransactionsTest {
             val shared = listOf("Art/android/h/heroshow_ip03_add.unity3d",
                 "AstcInPack/UI/android/Atlas_Hero_Head.unity3d", "UI/android/Atlas_Hero_Head.unity3d")
             val before = shared.map { game.root.resolve(it).sha256() }
-            val result = library.applyGame(third, game.edition, game, noop)
+            val warning = assertThrows(AssetConflict::class.java) {
+                library.applyGame(third, game.edition, game, noop)
+            }
+            assertEquals(shared.toSet(), warning.paths.toSet())
+            val result = library.applyGame(third, game.edition, game, noop, warning.paths)
             assertEquals(3, result.count { it.startsWith("Skipped conflict") })
             assertEquals(before, shared.map { game.root.resolve(it).sha256() })
             assertEquals(203, tx.restore(third, game, noop).size)

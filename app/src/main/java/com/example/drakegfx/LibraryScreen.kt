@@ -4,8 +4,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,131 +27,83 @@ import com.example.drakegfx.ui.theme.*
 @Composable
 internal fun LibraryScreen(model: LibraryModel, heroes: List<Hero>) {
     val ui by model.ui.collectAsState()
-    val status by model.connection.status.collectAsState()
-    var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
-    val target = ui.target
-    val ready = !ui.busy && (target == null || (target in status.games && status.granted))
-    fun request(title: String, action: () -> Unit) {
-        if (target == null) action() else confirm = title to action
-    }
-    val recovery = @Composable {
-        PanelCard {
-            Text("Interrupted operation", color = MaterialTheme.colorScheme.error)
-            Text("Reconnect Shizuku in Settings and recover the previous files before continuing.")
-            Button({ request("Recover previous files", model::recover) }, enabled = ready) {
-                Text("Recover")
+    val favorites by model.choices.favorites.collectAsState()
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openPair by rememberSaveable { mutableStateOf<String?>(null) }
+    val applied = ui.skins.count { it.applied }
+    LazyVerticalGrid(GridCells.Adaptive(148.dp), Modifier.fillMaxSize().safeDrawingPadding(),
+        contentPadding = PaddingValues(18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) { Brand(ui.target) }
+        item(span = { GridItemSpan(maxLineSpan) }) { Summary(ui) }
+        if (ui.recovery) item(span = { GridItemSpan(maxLineSpan) }) {
+            PanelCard {
+                Text("Interrupted operation", color = MaterialTheme.colorScheme.error)
+                Text("Reconnect Shizuku in Settings and recover the previous files before continuing.")
+                GameAction(model, "Recover", Modifier.fillMaxWidth(), recovery = true, title = "Recover previous files?", action = model::recover)
             }
         }
-    }
-    Surface(color = Ink, modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            val wide = maxWidth >= 760.dp
-            Row(
-                Modifier.widthIn(max = 1200.dp).fillMaxSize().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                if (wide) {
-                    LazyColumn(
-                        Modifier.weight(0.85f),
-                        contentPadding = PaddingValues(vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        item { Brand(target) }
-                        item { Summary(ui) }
-                        if (ui.recovery) item { recovery() }
-                    }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Saved skins", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (applied > 0) {
+                    GameAction(model, "Restore all ($applied)", Modifier.widthIn(min = 132.dp),
+                        secondary = true, title = "Restore all applied skins?") { model.restore(null) }
                 }
-                LazyColumn(
-                    Modifier.weight(1.15f),
-                    contentPadding = PaddingValues(vertical = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    if (!wide) {
-                        item { Brand(target) }
-                        item { Summary(ui) }
-                    }
-                    if (!wide && ui.recovery) item { recovery() }
-                    item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Saved skins", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            if (ui.skins.any { it.applied }) {
-                                TextButton({ request("Restore all") { model.restore(null) } },
-                                    enabled = ready && !ui.recovery) { Text("Restore all") }
-                            }
-                        }
-                    }
-                    if (ui.skins.isEmpty()) {
-                        item {
-                            PanelCard {
-                                Text("Your library is empty", fontWeight = FontWeight.SemiBold)
-                                Text("Download from a hero page or open Custom to add a ZIP.", color = Muted)
-                            }
-                        }
-                    }
-                    items(ui.skins, key = { it.id }) { skin ->
-                        SkinCard(skin, heroes, target, !ui.busy, ready && !ui.recovery,
-                            action = { name ->
-                                if (skin.applied) request("Restore $name?") { model.restore(skin.id) }
-                                else request("Apply $name?") { model.apply(skin.id) }
-                            },
-                            remove = { removing = skin.id }
-                        )
-                    }
+            }
+        }
+        if (ui.skins.isEmpty() && !ui.busy) item(span = { GridItemSpan(maxLineSpan) }) {
+            PanelCard { Text("Download from a hero page or open Custom to add a ZIP.", color = Muted) }
+        }
+        items(ui.skins, key = { it.id }) { skin ->
+            val entries = remember(skin, heroes) { skin.entries(heroes) }
+            val favorite = entries.find { favorites[it.hero.slug] == it.pair }
+            val entry = favorite ?: entries.firstOrNull()
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                GalleryTile(entry?.to?.image, entry?.to?.name ?: skin.name.removeSuffix(".zip"),
+                    entry?.hero?.name ?: "Unassigned", favorite != null) {
+                    openPair = null
+                    openId = skin.id
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(if (skin.applied) "Applied" else "Saved", color = if (skin.applied) Lime else Iris,
+                        style = MaterialTheme.typography.labelMedium)
+                    Text(skin.bytes.mib(), color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                if (entry != null) {
+                    StartingLabel(entry)
+                    SkinActions(model, entry.selection(emptyMap()), skin, allowDelete = false)
+                } else {
+                    Text("Assign in Heroes → Custom", color = Muted, style = MaterialTheme.typography.bodySmall,
+                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (skin.applied) GameAction(model, "Restore", Modifier.fillMaxWidth()) { model.restore(setOf(skin.id)) }
                 }
             }
         }
     }
-    ui.conflict?.let { conflict ->
-        val remaining = conflict.total - conflict.paths.size
-        var details by remember(conflict) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = model::cancelConflict,
-            title = { Text("File conflicts", color = MaterialTheme.colorScheme.error) },
-            text = {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item {
-                        Text(if (remaining == 0) "All files conflict. Nothing can be applied."
-                            else "${conflict.blocked.review.size} files need review. Skipping them keeps the existing files. Some visuals or sounds may be missing or incorrect.")
+    ui.skins.find { it.id == openId }?.let { skin ->
+        val entries = skin.entries(heroes)
+        val entry = entries.singleOrNull() ?: entries.find { it.pair.key == openPair }
+        val close = { openId = null }
+        when {
+            entry != null -> SkinPreview(entry, model, close)
+            entries.isEmpty() -> AlertDialog(onDismissRequest = close, title = { Text("Unassigned skin") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("Open a hero’s Custom section to assign this ZIP before favoriting it.")
+                        PackageDetails(skin) { DownloadControls(model, skin, skin.name) }
                     }
-                    item { TextButton({ details = !details }) { Text(if (details) "Hide files" else "Show files") } }
-                    if (details) items(conflict.blocked.review) { Text(it, style = MaterialTheme.typography.bodySmall) }
-                }
-            },
-            dismissButton = { TextButton(model::cancelConflict) { Text("Cancel") } },
-            confirmButton = {
-                if (remaining > 0) TextButton({ model.apply(conflict.id, conflict.paths) }, enabled = ready) {
-                    Text("Skip conflicts and apply $remaining files")
-                }
-            }
-        )
+                }, confirmButton = { TextButton(close) { Text("Close") } })
+            else -> AlertDialog(onDismissRequest = close, title = { Text("Choose a pairing") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        entries.forEach { option ->
+                            TextButton({ openPair = option.pair.key }) { Text(option.selection(emptyMap()).label) }
+                        }
+                    }
+                }, confirmButton = { TextButton(close) { Text("Close") } })
+        }
     }
-    if (target != null) confirm?.let { (title, action) ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Text("${target.label} • ${status.games[target] ?: "Unavailable"}") }
-                    item { Text("Close the game first. Continue only with authorized cosmetic changes. Restore before updating the game or uninstalling DrakeGFX.") }
-                }
-            },
-            dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } },
-            confirmButton = {
-                TextButton({ confirm = null; action() }, enabled = ready) { Text("Confirm") }
-            }
-        )
-    }
-    ui.skins.firstOrNull { it.id == removing }?.let { skin ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("Delete download?") },
-            text = { Text(skin.deletionNotice(skin.look(heroes)?.name ?: skin.name.removeSuffix(".zip"))) },
-            dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
-            confirmButton = { TextButton({ removing = null; model.remove(skin.id) }) { Text("Delete") } }
-        )
-    }
-
 }
 
 @Composable
@@ -179,20 +132,29 @@ private fun Long.mib() = "%.1f MiB".format(this / 1048576.0)
 
 @Composable
 private fun Summary(ui: LibraryState) {
-    Column(
-        Modifier.fillMaxWidth().background(
-            Brush.linearGradient(listOf(Color(0xFF302F4C), Color(0xFF1C2332))), RoundedCornerShape(24.dp)
-        ).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Skin library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(if (ui.target == null) "Sandbox is on. Changes stay inside DrakeGFX."
-            else "Managing skins for ${ui.target.label}.",
-            color = Color(0xFFD2D5E5))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Metric("Saved", ui.skins.size.toString())
-            Metric("Applied", ui.skins.count { it.applied }.toString())
-            Metric("Storage", ui.skins.sumOf { it.bytes }.mib())
+    BoxWithConstraints(Modifier.fillMaxWidth().background(
+        Brush.linearGradient(listOf(Color(0xFF302F4C), Color(0xFF1C2332))), RoundedCornerShape(20.dp)
+    ).padding(16.dp)) {
+        val title = @Composable {
+            Column {
+                Text("Skin library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(ui.target?.let { "Managing skins for ${it.label}." } ?: "Sandbox changes stay inside DrakeGFX.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFD2D5E5))
+            }
         }
+        val stats = @Composable {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Metric("Saved", ui.skins.size.toString())
+                Metric("Applied", ui.skins.count { it.applied }.toString())
+                Metric("Storage", ui.skins.sumOf { it.bytes }.mib())
+            }
+        }
+        if (maxWidth >= 620.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { title() }
+                Box(Modifier.weight(1f)) { stats() }
+            }
+        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { title(); stats() }
     }
 }
 
@@ -204,57 +166,17 @@ private fun Metric(label: String, value: String) {
     }
 }
 
-private fun LocalSkin.look(heroes: List<Hero>): Look? {
-    val keys = pairings.firstOrNull()?.split(':') ?: return null
-    return heroes.find { it.slug == keys.first() }?.skins?.find { it.id == keys.getOrNull(2) }
-}
-
 @Composable
-private fun SkinCard(
-    skin: LocalSkin, heroes: List<Hero>, target: Game?, enabled: Boolean, canApply: Boolean,
-    action: (String) -> Unit, remove: () -> Unit
-) {
-    val pairing = skin.pairings.firstOrNull()?.split(':')
-    val hero = heroes.find { it.slug == pairing?.firstOrNull() }
-    val look = skin.look(heroes)
-    val name = look?.name ?: skin.name.removeSuffix(".zip")
-    val from = hero?.skins?.find { it.id == pairing?.getOrNull(1) }
+internal fun PackageDetails(skin: LocalSkin, actions: @Composable () -> Unit = {}) {
     var expanded by rememberSaveable(skin.id) { mutableStateOf(false) }
-    PanelCard {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val image = look?.image ?: hero?.skins?.firstOrNull()?.image
-            if (image != null) {
-                Surface(Modifier.size(68.dp, 90.dp), shape = RoundedCornerShape(12.dp)) {
-                    Artwork(image, Modifier.fillMaxSize())
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (skin.applied) "Applied · ${target?.label ?: "Sandbox"}" else "Saved",
-                    color = if (skin.applied) Lime else Iris, style = MaterialTheme.typography.labelMedium)
-                Text(name, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (hero != null) Text("${hero.name} · ${from?.let { "From ${it.startingName}" } ?: "Custom"}",
-                    style = MaterialTheme.typography.bodySmall, color = Muted)
-                Text(skin.bytes.mib(), color = Muted, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        if (skin.pairings.isEmpty()) Text("Choose a hero and open Custom to assign this skin.", color = Muted)
-        if (expanded) {
-            if (skin.skipped > 0) Text("Skipped ${skin.skipped} shared files", color = Muted)
-            Text(skin.name, style = MaterialTheme.typography.bodySmall)
-            Text("${skin.count} files · ${skin.id.take(8)}", color = Muted)
-            if (skin.pairings.size > 1) Text("Shared by ${skin.pairings.size} entries", color = Muted)
-        }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (skin.applied || skin.pairings.isNotEmpty()) {
-                FilledTonalButton({ action(name) }, enabled = canApply, colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = Iris.copy(alpha = .16f), contentColor = Iris
-                )) { Text(if (skin.applied) "Restore" else "Inject") }
-            }
-            TextButton({ expanded = !expanded }) { Text(if (expanded) "Less" else "Details") }
-            if (!skin.applied) TextButton(remove, enabled = enabled) {
-                Text("Delete", color = MaterialTheme.colorScheme.error)
-            }
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "Details") }
+        actions()
+    }
+    if (expanded) {
+        Text(skin.name, style = MaterialTheme.typography.bodySmall)
+        Text("${skin.bytes.mib()} · ${skin.count} files · ${skin.id.take(8)}", color = Muted)
+        if (skin.skipped > 0) Text("Skipped ${skin.skipped} conflicting files", color = Muted)
+        if (skin.pairings.size > 1) Text("Shared by ${skin.pairings.size} entries", color = Muted)
     }
 }

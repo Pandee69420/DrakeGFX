@@ -131,10 +131,11 @@ private fun Choice(label: String, selected: Boolean, action: () -> Unit) {
 }
 
 @Composable
-internal fun GalleryTile(file: String, name: String, tag: String, favorite: Boolean = false,
+internal fun GalleryTile(file: String?, name: String, tag: String, favorite: Boolean = false,
                          count: Int = 0, click: () -> Unit) {
     Box(Modifier.fillMaxWidth().aspectRatio(.68f).clip(round).background(Panel).clickable(onClick = click)) {
-        Artwork(file, Modifier.matchParentSize())
+        if (file != null) Artwork(file, Modifier.matchParentSize())
+        else Text("ZIP", Modifier.align(Alignment.Center), color = Iris, fontWeight = FontWeight.Bold)
         if (favorite || count > 0) {
             Text(listOfNotNull(if (favorite) "★" else null, if (count > 0) "↓ $count" else null).joinToString("  "),
                 Modifier.align(Alignment.TopEnd).padding(7.dp).background(Ink.copy(alpha = .87f), round)
@@ -218,7 +219,7 @@ private fun HeroPage(hero: Hero, model: LibraryModel, links: Sources, favorite: 
         }
     }
     if (target != null) {
-        SkinPreview(hero, source, target, model) { preview = null }
+        SkinPreview(SkinEntry(hero, source, target), model) { preview = null }
     }
 }
 

@@ -150,7 +150,17 @@ internal class PackageLibrary(private val root: File) {
                   approved: List<String>? = null) =
         openVerified(id).use { transactions(game).apply(id, it, assets, progress, approved) }
 
-    fun restore(id: String?, progress: Progress) = sandbox.restore(id, progress)
+    fun restore(id: String?, progress: Progress) = restoreSelected(id?.let { setOf(it) }, progress)
+
+    fun restoreSelected(ids: Set<String>?, progress: Progress) = sandbox.restoreSelected(ids, progress)
 }
 
 internal fun File.listFilesOrThrow() = checkNotNull(listFiles()) { "Cannot read $name" }
+
+/** Null is an explicit full restore. An empty or stale selection must never expand to all skins. */
+internal fun Set<String>.selectForRestore(ids: Set<String>?): Set<String> {
+    val selected = ids ?: this
+    check(selected.isNotEmpty()) { "Nothing to restore" }
+    check(containsAll(selected)) { "Applied skins changed. Refresh and try again." }
+    return selected
+}

@@ -5,7 +5,6 @@ import com.example.drakegfx.storage.GameAssets
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Progress
-import com.example.drakegfx.storage.Conflicts
 import com.example.drakegfx.storage.conflicts
 
 internal data class Selection(
@@ -16,13 +15,16 @@ internal data class Selection(
 
 internal fun List<Selection>.downloadedCount(skins: List<LocalSkin>) = count { it.saved(skins) != null }
 
-internal data class InjectionStep(val label: String, val id: String, val blocked: Conflicts) {
-    val conflicts get() = blocked.review
-}
+internal fun List<Selection>.appliedIds(skins: List<LocalSkin>) =
+    mapNotNullTo(linkedSetOf()) { it.saved(skins)?.takeIf { skin -> skin.applied }?.id }
+
+internal data class InjectionStep(val label: String, val id: String, val conflicts: List<String>)
 internal data class InjectionPlan(
-    val target: Game?, val steps: List<InjectionStep>, val notes: List<String>
+    val target: Game?, val steps: List<InjectionStep>, val notes: List<String>,
+    val fullyBlocked: List<InjectionStep>
 ) {
-    val warnings = steps.filter { it.conflicts.isNotEmpty() }
+    val warnings = steps.filter { it.conflicts.isNotEmpty() } + fullyBlocked
+    fun needsReview(autoSkip: Boolean) = !autoSkip && warnings.isNotEmpty()
 }
 internal class ReviewNeeded(val plan: InjectionPlan) : Exception()
 
@@ -34,6 +36,7 @@ internal class Injection(private val library: PackageLibrary, private val target
         val saved = library.list(target)
         val reserved = library.ownedPaths(target).toMutableList()
         val steps = mutableListOf<InjectionStep>()
+        val fullyBlocked = mutableListOf<InjectionStep>()
         val notes = mutableListOf<String>()
         val used = mutableSetOf<String>()
         for ((index, item) in selection.withIndex()) {
@@ -75,16 +78,17 @@ internal class Injection(private val library: PackageLibrary, private val target
                 continue
             }
             val blocked = conflicts(paths, reserved)
-            val available = paths - blocked.paths.toSet()
+            val available = paths - blocked.toSet()
+            val step = InjectionStep(label, id, blocked)
             if (available.isEmpty()) {
-                notes += if (blocked.review.isEmpty()) "Already shared • $label"
-                    else "All files conflict • $label\n${blocked.review.joinToString("\n")}"
+                fullyBlocked += step
+                notes += "All files conflict • $label\n${blocked.joinToString("\n")}"
                 continue
             }
-            steps += InjectionStep(label, id, blocked)
+            steps += step
             reserved += available
         }
-        return InjectionPlan(target, steps, notes)
+        return InjectionPlan(target, steps, notes, fullyBlocked)
     }
 
     /** Each skin commits independently. A failed write leaves prior successes restorable. */
@@ -99,7 +103,7 @@ internal class Injection(private val library: PackageLibrary, private val target
                     "Injecting ${index + 1}/${plan.steps.size} • ${step.label}\n$file")
             }
             try {
-                val paths = step.blocked.paths
+                val paths = step.conflicts
                 val files = if (target == null) library.apply(step.id, report, paths)
                     else library.applyGame(step.id, target, checkNotNull(game), report, paths)
                 val skipped = paths.size
