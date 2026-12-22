@@ -1,5 +1,13 @@
 # DrakeGFX development
 
+## Opening screen and Favorites count · 22 December 2026
+
+Fresh launches show the DrakeGFX mark, wordmark and “Skin Manager for MLBB” for at least 900 ms while the roster loads. The roster loads on the IO dispatcher in LibraryModel and survives rotation. The opening screen replaces the home spinner and hides navigation until the roster is ready. Resuming an existing session keeps the current page.
+
+The Favorites header counts the entries displayed in the grid, including favorites without a saved ZIP. The Inject all and Restore all counts remain independent.
+
+Both debug APKs built. All 42 JVM and 11 offline emulator tests passed, including the launch transition and a favorite without a download. Lint reported only the existing Compose plugin update warning.
+
 ## Explicit ZIP downloads and cancellation · 22 December 2026
 
 Inject and Inject all use saved ZIPs only. The Favorites count and batch come from the same downloaded pairings. Missing favorites open the source picker, and the preview offers Inject once the ZIP is saved. The automatic download preference and combined action were removed. Injection receives no source links or download callback and checks the Library again before writing.

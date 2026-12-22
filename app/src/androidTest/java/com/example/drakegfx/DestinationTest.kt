@@ -19,6 +19,20 @@ import org.junit.Test
 class DestinationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun launchShowsBrandBeforeHeroes() {
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { DrakeGFXTheme { DrakeApp(model) } }
+        compose.onNodeWithText("DrakeGFX").assertExists()
+        compose.onNodeWithText("Skin Manager for MLBB").assertExists()
+        compose.onNodeWithText("Heroes").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(10_000) { model.heroes.value != null }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Skin Manager for MLBB").assertDoesNotExist()
+        compose.onNodeWithText("Search heroes").assertExists()
+    }
+
     @Test fun missingDirectFavoriteOnlyOpensTheSourcePicker() {
         val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
         compose.waitUntil(10_000) { !model.ui.value.busy }
@@ -26,6 +40,7 @@ class DestinationTest {
         val pair = Pairing(hero.slug, hero.skins[0].id, hero.skins[1].id)
         model.book.load(mapOf(pair.key to listOf(Source("Fixture", "https://example.invalid/test.zip", direct = true))))
         compose.setContent { DrakeGFXTheme { FavoritesPage(listOf(hero), mapOf(hero.slug to pair), model) } }
+        compose.onNodeWithText("1 skin").assertExists()
         compose.onNodeWithText("Inject all (0)").assertIsNotEnabled()
         compose.onNodeWithText("Download").performClick()
         compose.onNodeWithText("Download ZIP").assertExists()

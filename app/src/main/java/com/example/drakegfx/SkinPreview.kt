@@ -42,7 +42,11 @@ internal fun FavoritesPage(
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Favorites", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Favorites", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text(if (saved.size == 1) "1 skin" else "${saved.size} skins", color = Lime)
+                }
                 DestinationStatus(model, showGameReminder = false)
                 FavoriteActions(model, saved.map { it.selection() })
                 if (saved.isEmpty()) Text("Choose a skin in Heroes and tap Favorite.", color = Muted)

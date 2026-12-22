@@ -19,6 +19,10 @@ import com.example.drakegfx.storage.BrowserRequest
 import com.example.drakegfx.storage.hashAndCopy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -50,6 +54,9 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         it.appId == preferences.getString("selected", null)
     }))
     val ui = state.asStateFlow()
+    val heroes = flow { emit(application.assets.roster()) }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         execute("Reading library") {

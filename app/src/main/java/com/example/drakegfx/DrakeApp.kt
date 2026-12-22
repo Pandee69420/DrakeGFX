@@ -1,6 +1,7 @@
 package com.example.drakegfx
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,15 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drakegfx.ui.theme.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 
 private val roles = listOf("All", "Assassin", "Fighter", "Mage", "Marksman", "Tank", "Support")
 private val fade = Brush.verticalGradient(listOf(Color.Transparent, Ink.copy(alpha = .35f), Ink))
@@ -32,9 +35,16 @@ private val round = RoundedCornerShape(18.dp)
 
 @Composable
 internal fun DrakeApp(model: LibraryModel) {
-    val assets = LocalContext.current.assets
-    val heroes by produceState(emptyList<Hero>()) {
-        value = withContext(Dispatchers.IO) { assets.roster() }
+    val roster by model.heroes.collectAsState()
+    var opening by rememberSaveable { mutableStateOf(true) }
+    if (opening) LaunchedEffect(Unit) {
+        delay(900)
+        opening = false
+    }
+    val heroes = roster
+    if (opening || heroes == null) {
+        OpeningScreen()
+        return
     }
     var tab by rememberSaveable { mutableStateOf("Heroes") }
     val favorites by model.choices.favorites.collectAsState()
@@ -54,7 +64,6 @@ internal fun DrakeApp(model: LibraryModel) {
                 when {
                     tab == "Library" -> LibraryScreen(model, heroes)
                     tab == "Settings" -> SettingsScreen(model)
-                    heroes.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     tab == "Favorites" -> FavoritesPage(heroes, favorites, model)
                     hero != null -> key(hero.slug) {
                         HeroPage(hero, model, links, favorites[hero.slug]) { selected = null }
@@ -122,6 +131,24 @@ internal fun DrakeApp(model: LibraryModel) {
         }
     }
     if (ui.feedback) OperationFeedback(ui, model)
+}
+
+@Composable
+internal fun OpeningScreen() {
+    Surface(Modifier.fillMaxSize(), color = Ink) {
+        Column(Modifier.safeDrawingPadding().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
+            Image(painterResource(R.drawable.drake_mark), contentDescription = null, modifier = Modifier.size(88.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(buildAnnotatedString {
+                append("Drake")
+                withStyle(SpanStyle(color = Lime)) { append("GFX") }
+            }, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Skin Manager for MLBB", color = Muted, style = MaterialTheme.typography.titleMedium)
+        }
+    }
 }
 
 @Composable
