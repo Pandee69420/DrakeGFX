@@ -139,13 +139,13 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         listOf("Assigned to ${hero.name}")
     }
 
-    fun importZip(hero: Hero, uri: Uri) = execute("Import") { progress ->
+    fun importZip(hero: Hero, uri: Uri, pair: Pairing?) = execute("Import") { progress ->
         require(uri.scheme == "content") { "Select a ZIP from the document picker" }
         val label = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
         checkNotNull(resolver.openInputStream(uri)) { "Cannot open this document" }.use {
             library.importZip(label ?: "Imported skin", it, progress,
-                pairing = { id -> Pairing(hero.slug, "custom", id).key })
+                pairing = { id -> pair?.key ?: Pairing(hero.slug, "custom", id).key })
         }
     }
 

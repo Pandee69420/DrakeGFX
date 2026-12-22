@@ -24,13 +24,23 @@ internal fun Hero.custom(skin: LocalSkin) =
     Selection(Pairing(slug, "custom", skin.id), "$name · ${skin.name}")
 
 @Composable
+internal fun ImportZipButton(model: LibraryModel, hero: Hero, pair: Pairing? = null) {
+    val ui by model.ui.collectAsState()
+    val picker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        if (uri != null) model.importZip(hero, uri, pair)
+    }
+    Button({ picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+        modifier = if (pair == null) Modifier else Modifier.fillMaxWidth(), enabled = !ui.busy) {
+        Text(if (pair == null) "+ Import custom ZIP" else "Import ZIP from device")
+    }
+}
+
+@Composable
 internal fun CustomSkins(hero: Hero, model: LibraryModel) {
     val ui by model.ui.collectAsState()
     val favorites by model.choices.favorites.collectAsState()
-    val picker = rememberLauncherForActivityResult(OpenDocument()) { it?.let { model.importZip(hero, it) } }
     Text("Custom ZIPs are saved under ${hero.name}. No starting skin is required.", color = Muted)
-    Button({ picker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
-        enabled = !ui.busy) { Text("+ Import custom ZIP") }
+    ImportZipButton(model, hero)
     DestinationStatus(model)
     ui.skins.forEach { skin ->
         val item = hero.custom(skin)

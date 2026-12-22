@@ -106,14 +106,17 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
                     DestinationStatus(model)
                     if (saved != null) {
                         SkinActions(model, item, saved, allowDelete = false)
-                        if (from != null && !saved.applied) Text("Downloaded. Delete to switch sources.", color = Muted)
+                        if (from != null && !saved.applied) Text("Saved. Delete to switch sources.", color = Muted)
                         PackageDetails(saved) {
                             if (from != null) TextButton({ showSources = !showSources }) {
                                 Text(if (showSources) "Hide sources" else "View sources")
                             }
                             DownloadControls(model, saved, item.label)
                         }
-                    } else if (options.isNotEmpty()) Text("Download sources", fontWeight = FontWeight.Bold)
+                    } else if (from != null) {
+                        ImportZipButton(model, hero, pair)
+                        if (options.isNotEmpty()) Text("Download sources", fontWeight = FontWeight.Bold)
+                    }
                     if (from != null && (saved == null || showSources)) {
                         options.forEach { option ->
                             Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {

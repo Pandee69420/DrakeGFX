@@ -43,6 +43,7 @@ class DestinationTest {
         compose.onNodeWithText("1 skin").assertExists()
         compose.onNodeWithText("Inject all (0)").assertIsNotEnabled()
         compose.onNodeWithText("Download").performClick()
+        compose.onNodeWithText("Import ZIP from device").assertExists()
         compose.onNodeWithText("Download ZIP").assertExists()
         compose.onNodeWithText("Download & inject").assertDoesNotExist()
         compose.onNodeWithText("Inject").assertDoesNotExist()

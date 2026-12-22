@@ -1,5 +1,11 @@
 # DrakeGFX development
 
+## Device ZIPs for catalogue skins · 22 December 2026
+
+Unsaved catalogue pairings offer Import ZIP from device above the source list, including when no links exist. The shared Android document picker and Library import path validate and save the ZIP under the selected pairing. Custom imports still use the hero and archive ID. Injection remains a separate action.
+
+Both debug APKs built and all 42 JVM tests passed. Lint reported only the existing Compose plugin update warning. The updated preview assertion compiled. The Android picker flow still needs a device check.
+
 ## Opening screen and Favorites count · 22 December 2026
 
 Fresh launches show the DrakeGFX mark, wordmark and “Skin Manager for MLBB” for at least 900 ms while the roster loads. The roster loads on the IO dispatcher in LibraryModel and survives rotation. The opening screen replaces the home spinner and hides navigation until the roster is ready. Resuming an existing session keeps the current page.
