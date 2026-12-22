@@ -119,9 +119,79 @@ class GameTransactionsTest {
         assertEquals("first", game.original.readText())
         assertEquals("second", game.root.resolve(b).readText())
         game.original.writeText("update")
-        assertThrows(IllegalStateException::class.java) { tx.restore(null, game, noop) }
+        val results = tx.restore(null, game, noop)
+        assertTrue("Kept external change  $a" in results)
+        assertTrue("Removed  $b" in results)
         assertEquals("update", game.original.readText())
-        assertEquals("second", game.root.resolve(b).readText())
+        assertFalse(game.root.resolve(b).exists())
+        assertTrue(library.list(game.edition).none { it.applied })
+    }
+
+    @Test fun staleSkinClearsWithoutWritesAndReinjectionUsesUpdatedOriginals() {
+        val game = TestAssets(Game.INDIA)
+        val global = TestAssets(Game.GLOBAL)
+        val id = save("skin", a, b)
+        library.applyGame(id, game.edition, game, noop)
+        library.applyGame(id, global.edition, global, noop)
+        assertTrue(game.original.delete())
+        game.root.resolve(b).writeText("game update")
+        game.disconnectAfterWrite = true
+        val results = library.transactions(game.edition).restore(id, game, noop)
+        assertEquals(listOf("Already missing  $a", "Kept external change  $b"), results)
+        assertFalse(game.original.exists())
+        assertEquals("game update", game.root.resolve(b).readText())
+        assertFalse(library.list(game.edition).single().applied)
+        assertTrue(library.list(global.edition).single().applied)
+        assertTrue(library.hasValid(id))
+        assertTrue(library.ownedPaths(game.edition).isEmpty())
+
+        game.disconnectAfterWrite = false
+        library.applyGame(id, game.edition, game, noop)
+        assertEquals("skin", game.original.readText())
+        library.transactions(game.edition).restore(id, game, noop)
+        assertFalse(game.original.exists())
+        assertEquals("game update", game.root.resolve(b).readText())
+    }
+
+    @Test fun updateDuringRestoreIsNeverRolledBackAfterDisconnect() {
+        val game = TestAssets(Game.INDIA)
+        val id = save("skin", a, b)
+        library.applyGame(id, game.edition, game, noop)
+        val tx = library.transactions(game.edition)
+        game.disconnectAfterWrite = true
+        assertThrows(IOException::class.java) {
+            tx.restore(id, game) { index, _, _ ->
+                if (index == 2) game.original.writeText("update after preflight")
+            }
+        }
+        assertTrue(tx.needsRecovery)
+        game.offline = false
+        tx.recover(game)
+        assertEquals("update after preflight", game.original.readText())
+        assertEquals("skin", game.root.resolve(b).readText())
+        assertTrue(tx.activeIds().contains(id))
+        tx.restore(id, game, noop)
+        assertTrue(tx.activeIds().isEmpty())
+    }
+
+    @Test fun inspectionErrorsAndDamagedRequiredBackupsKeepAppliedState() {
+        val game = TestAssets(Game.GLOBAL)
+        val id = save("skin", a, b)
+        library.applyGame(id, game.edition, game, noop)
+        val tx = library.transactions(game.edition)
+        game.offline = true
+        assertThrows(IOException::class.java) { tx.restore(id, game, noop) }
+        game.offline = false
+        temp.root.resolve("private/installations/${game.edition.appId}/active/$id/0/original").writeText("broken")
+        assertThrows(IllegalStateException::class.java) { tx.restore(id, game, noop) }
+        assertTrue(tx.activeIds().contains(id))
+        assertEquals("skin", game.original.readText())
+        assertEquals("skin", game.root.resolve(b).readText())
+        game.original.writeText("new game version")
+        tx.restore(id, game, noop)
+        assertEquals("new game version", game.original.readText())
+        assertFalse(game.root.resolve(b).exists())
+        assertTrue(tx.activeIds().isEmpty())
     }
 
     @Test fun restoreSkipsVerifiedOriginalsEvenWhenRecoveryRuns() {
@@ -139,6 +209,25 @@ class GameTransactionsTest {
         assertTrue(tx.restore(id, game, noop).first().startsWith("Already original"))
         assertFalse(game.root.resolve(b).exists())
         assertTrue(tx.activeIds().isEmpty())
+    }
+
+    @Test fun updatesWhileRestoreIsDisconnectedDoNotBlockRecoveryOrRetry() {
+        val game = TestAssets(Game.GLOBAL)
+        val id = save("skin", a)
+        library.applyGame(id, game.edition, game, noop)
+        game.disconnectAfterWrite = true
+        assertThrows(IOException::class.java) {
+            library.transactions(game.edition).restore(id, game, noop)
+        }
+        game.original.writeText("new version")
+        game.offline = false
+        val tx = library.transactions(game.edition)
+        assertTrue("Kept external change  $a" in tx.recover(game))
+        assertFalse(tx.needsRecovery)
+        assertEquals("new version", game.original.readText())
+        tx.restore(id, game, noop)
+        assertTrue(tx.activeIds().isEmpty())
+        assertEquals("new version", game.original.readText())
     }
 
     @Test fun partialApplyKeepsOwnershipSeparateInEitherRestoreOrder() {
@@ -173,9 +262,23 @@ class GameTransactionsTest {
         val game = TestAssets(Game.GLOBAL)
         assertThrows(IllegalArgumentException::class.java) { game.inspect("Art/../../file.bnk") }
         assertThrows(IllegalArgumentException::class.java) { game.inspect("Art/example.exe") }
-        assertThrows(IllegalStateException::class.java) { game.inspect("UI/item.unity3d") }
+        val id = save("skin", "UI/item.unity3d")
+        assertThrows(IllegalStateException::class.java) { library.applyGame(id, game.edition, game, noop) }
         assertThrows(IllegalStateException::class.java) { AssetDirectory(temp.root.resolve("missing")) }
         assertFalse(game.root.resolve("UI").exists())
+    }
+
+    @Test fun missingResourceTreeClearsWithoutRecreatingItOrEnablingWrites() {
+        val game = TestAssets(Game.INDIA)
+        val id = save("skin", a)
+        library.applyGame(id, game.edition, game, noop)
+        val art = game.root.resolve("Art")
+        assertTrue(art.renameTo(game.root.resolve("Retired")))
+        val tx = library.transactions(game.edition)
+        assertEquals(listOf("Already missing  $a"), tx.restore(id, game, noop))
+        assertTrue(tx.activeIds().isEmpty())
+        assertThrows(IllegalStateException::class.java) { library.applyGame(id, game.edition, game, noop) }
+        assertFalse(art.exists())
     }
 
     @Test fun suppliedArchivesRoundTripThroughGameFileBackend() {

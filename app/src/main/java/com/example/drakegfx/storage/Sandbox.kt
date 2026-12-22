@@ -142,10 +142,11 @@ internal class Sandbox(private val root: File) {
                     progress(results.size, total, path)
                     atPath(path) {
                         val target = stage.resolve("assets/$path")
-                        check(target.isFile && target.sha256() == installed) {
-                            "File changed since apply. Restore stopped to protect it."
-                        }
-                        if (original == "-") {
+                        val current = if (Files.notExists(target.toPath())) ABSENT else target.sha256()
+                        val skip = restoreSkipReason(current, original, installed)
+                        if (skip != null) {
+                            results += "$skip  $path"
+                        } else if (original == ABSENT) {
                             check(target.delete()) { "Could not remove test file" }
                             results += "Removed  $path"
                         } else {

@@ -1,5 +1,15 @@
 # DrakeGFX development
 
+## Restore after game updates · 22 December 2026
+
+Restore and Restore all now release the selected skins even when every file has already changed or disappeared. Both the sandbox and game backends restore or remove a file only if it still matches the injected bytes. They leave original, missing and externally changed files alone. Settings shows the per-file results. A successful restore clears the selected destination's applied records and backups, keeping saved ZIPs, pairings, favorites and other destinations intact. Reinjection backs up the current game files.
+
+GameTransactions checks the manifest, verifies the private copies needed for writes and rechecks each asset before journaling. Skipped paths use zero journal entries. Recovery preserves external changes made during an interrupted restore and leaves the skin marked applied until Restore is retried. Read-only checks can recognize a retired resource folder under an accessible assets directory. Backups and writes still require an existing, unambiguous resource folder.
+
+An external change could come from the game or another app. DrakeGFX cannot verify its origin. Access errors, unsafe paths, damaged manifests and corrupt backups needed for restoration still block completion. Close the game before modifying files. Interrupted injection recovery retains its stricter checks.
+
+The Gradle wrapper built the debug APK and all 33 JVM tests passed with no skips, including the local sample archives. Tests in temporary directories cover mixed and fully stale restores, reinjection, isolated targets, missing resource folders, interrupted restore and failure safeguards. Lint reported zero errors and one Kotlin Compose plugin update warning. The user verified Restore and Restore all.
+
 ## Launcher icon
 
 The header and standard, round and monochrome launcher icons share the DrakeGFX vector mark. The debug APK built successfully and the lime mark on the dark background was verified in the emulator app drawer.

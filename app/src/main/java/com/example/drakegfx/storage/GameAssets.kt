@@ -17,6 +17,17 @@ internal enum class Game(val label: String, val appId: String) {
 
 internal const val ABSENT = "-"
 
+/** Only undo bytes we still own. An inspection error must never count as a missing file. */
+internal fun restoreSkipReason(current: String, original: String, applied: String): String? {
+    require(current == ABSENT || packageId.matches(current)) { "Invalid resource hash" }
+    return when (current) {
+        original -> "Already original"
+        applied -> null
+        ABSENT -> "Already missing"
+        else -> "Kept external change"
+    }
+}
+
 internal interface GameAssets {
     /** Return the original hash, optionally backing up its bytes. */
     fun inspect(path: String, backup: File? = null): String
@@ -30,11 +41,12 @@ internal class AssetDirectory(private val base: File) {
             base.canRead() && base.canWrite()) { "Cannot access the existing assets folder • $base" }
     }
 
-    private fun target(path: String): File {
+    private fun findTarget(path: String): File? {
         checkAsset(path)
         val root = path.substringBefore('/')
         val matches = base.listFilesOrThrow().filter { it.name.equals(root, ignoreCase = true) }
-        check(matches.size == 1 && matches.single().isDirectory) { "Missing or ambiguous resource folder • $root" }
+        if (matches.isEmpty()) return null
+        check(matches.size == 1 && matches.single().isDirectory) { "Invalid or ambiguous resource folder • $root" }
         val folder = matches.single()
         var file = folder
         for (part in path.substringAfter('/').split('/')) {
@@ -47,13 +59,22 @@ internal class AssetDirectory(private val base: File) {
         return file
     }
 
+    private fun target(path: String) = checkNotNull(findTarget(path)) {
+        "Missing resource folder • ${path.substringBefore('/')}"
+    }
+
     private fun digest(file: File, output: OutputStream? = null): String {
         if (Files.notExists(file.toPath(), NOFOLLOW_LINKS)) return ABSENT
         check(file.isFile) { "Cannot inspect ${file.name}" }
         return file.inputStream().use { it.hashAndCopy(output) }
     }
 
-    fun read(path: String, output: OutputStream?) = digest(target(path), output)
+    fun read(path: String, output: OutputStream?): String {
+        // An update can retire a resource tree. Backups and writes still require that tree.
+        if (output != null) return digest(target(path), output)
+        val file = findTarget(path) ?: return ABSENT
+        return digest(file)
+    }
 
     fun write(path: String, expected: String, desired: String, input: InputStream?) {
         require(expected == ABSENT || packageId.matches(expected))

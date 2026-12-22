@@ -125,6 +125,14 @@ class InjectionTest {
         assertEquals(listOf("Could not delete"), deleted.copy(failed = true, report = listOf("Could not delete")).attention())
     }
 
+    @Test fun restoreFeedbackDistinguishesClearedStateFromFileChanges() {
+        val stale = LibraryState(operation = "Restore", report = listOf("Kept external change  Art/a.bnk"))
+        assertTrue(stale.successMessage().startsWith("Applied status cleared"))
+        val mixed = stale.copy(report = stale.report + "Removed  Audio/b.bnk")
+        assertTrue(mixed.successMessage().contains("External changes preserved"))
+        assertEquals("Restored successfully", stale.copy(report = listOf("Restored  Art/a.bnk")).successMessage())
+    }
+
     @Test fun sfileNavigationChecksDomainBoundaries() {
         assertTrue(isSFileHost("sfile.co"))
         assertTrue(isSFileHost("www.sfile.mobi"))

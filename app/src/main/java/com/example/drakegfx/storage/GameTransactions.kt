@@ -11,9 +11,12 @@ private data class Resource(val path: String, val original: String, val applied:
         else -> error("Unknown resource hash")
     }
 
-    fun verify() {
+    init {
         checkAsset(path)
         require(packageId.matches(applied) && (original == ABSENT || packageId.matches(original)))
+    }
+
+    fun verify() {
         for (hash in listOf(original, applied)) {
             val file = bytes(hash) ?: continue
             check(file.sha256() == hash) { "Damaged private copy • $path" }
@@ -60,7 +63,6 @@ internal class GameTransactions(private val root: File) {
         check(manifest.sha256() == dir.resolve("checksum").readText()) { "Damaged game backup record" }
         return manifest.readLines().mapIndexed { index, line ->
             val (path, original, applied) = line.split('\t')
-            checkAsset(path)
             Resource(path, original, applied, dir.resolve(index.toString()))
         }.also { check(it.isNotEmpty()) }
     }
@@ -94,18 +96,16 @@ internal class GameTransactions(private val root: File) {
         val selected = activeIds().filter { id == null || it == id }
         check(selected.isNotEmpty()) { "Nothing to restore" }
         val entries = selected.flatMap { records(active.resolve(it)) }
-        val alreadyOriginal = mutableSetOf<String>()
+        val verified = mutableSetOf<String>()
         entries.forEachIndexed { i, item ->
             progress(i, entries.size * 2, "Checking • ${item.path}")
-            item.verify()
-            when (game.inspect(item.path)) {
-                item.original -> alreadyOriginal.add(item.path)
-                item.applied -> Unit
-                else -> error("Game file changed • ${item.path}")
+            if (restoreSkipReason(game.inspect(item.path), item.original, item.applied) == null) {
+                item.verify()
+                verified.add(item.path)
             }
         }
         staging.ensureDirectory().resolve("ids").writeText(selected.joinToString("\n"))
-        return publish(game, progress, applying = false, alreadyOriginal = alreadyOriginal)
+        return publish(game, progress, applying = false, verifiedForRestore = verified)
     }
 
     private fun entries(applying: Boolean) = if (applying) records(pending)
@@ -113,7 +113,7 @@ internal class GameTransactions(private val root: File) {
 
     private fun publish(
         game: GameAssets, progress: Progress, applying: Boolean,
-        alreadyOriginal: Set<String> = emptySet()
+        verifiedForRestore: Set<String> = emptySet()
     ): List<String> {
         staging.resolve("mode").writeText(if (applying) "apply" else "restore")
         staging.resolve("started").createNewFile()
@@ -126,11 +126,14 @@ internal class GameTransactions(private val root: File) {
                 progress(items.size + index, items.size * 2, path)
                 val before = if (applying) item.original else item.applied
                 val after = if (applying) item.applied else item.original
-                if (path in alreadyOriginal) {
-                    check(game.inspect(path) == after) { "Game file changed" }
-                    // Keep journal indices aligned without claiming a write during rollback.
-                    pending.resolve("started").appendBytes(byteArrayOf(0))
-                    return@mapIndexed "Already original  $path"
+                if (!applying) {
+                    val skip = restoreSkipReason(game.inspect(path), item.original, item.applied)
+                    if (skip != null) {
+                        // Keep journal indices aligned. Rollback must never reapply a skipped skin.
+                        pending.resolve("started").appendBytes(byteArrayOf(0))
+                        return@mapIndexed "$skip  $path"
+                    }
+                    check(path in verifiedForRestore) { "Skin reappeared during restore. Retry." }
                 }
                 // Persist intent before IPC. A disconnect can happen after the rename but before reply.
                 pending.resolve("started").appendBytes(byteArrayOf(1))
@@ -169,6 +172,7 @@ internal class GameTransactions(private val root: File) {
         val items = entries(applying)
         check(started.length() <= items.size)
         val errors = mutableListOf<String>()
+        val preserved = mutableListOf<String>()
         val flags = started.readBytes()
         for (index in flags.indices.reversed()) {
             if (flags[index] == 0.toByte()) continue
@@ -178,6 +182,13 @@ internal class GameTransactions(private val root: File) {
                 val after = if (applying) item.applied else item.original
                 val current = game.inspect(item.path)
                 if (current == before) continue
+                // Restore rollback leaves the active record in place for a fresh restore.
+                // Never put a skin back over an update that arrived while disconnected.
+                if (!applying && current != after) {
+                    val reason = checkNotNull(restoreSkipReason(current, item.original, item.applied))
+                    preserved += "$reason  ${item.path}"
+                    continue
+                }
                 check(current == after) { "Resource changed outside DrakeGFX" }
                 item.verify()
                 game.replace(item.path, after, before, item.bytes(before))
@@ -188,6 +199,6 @@ internal class GameTransactions(private val root: File) {
         }
         check(errors.isEmpty()) { errors.joinToString("\n") }
         pending.moveTo(root.resolve("discard"))
-        return listOf("Previous game files recovered")
+        return listOf("Previous game files recovered") + preserved
     }
 }

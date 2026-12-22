@@ -14,7 +14,13 @@ import kotlinx.coroutines.delay
 
 internal fun LibraryState.successMessage(): String = when (operation) {
     "Delete" -> "Download deleted"
-    "Restore" -> "Restored successfully"
+    "Restore" -> when {
+        report.none { it.startsWith("Restored  ") || it.startsWith("Removed  ") } ->
+            "Applied status cleared. No files needed restoring."
+        report.any { it.startsWith("Kept external change  ") || it.startsWith("Already missing  ") } ->
+            "Skin removed. External changes preserved."
+        else -> "Restored successfully"
+    }
     "Import" -> "Skin added to Library"
     "Assign" -> "Skin assigned"
     "Download" -> "Skin downloaded"

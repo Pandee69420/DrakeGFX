@@ -132,10 +132,25 @@ class PackageLibraryTest {
         library.apply(first, noop)
         assertThrows(IllegalArgumentException::class.java) { library.apply(other, noop) }
         assets.resolve(b).writeText("external")
-        assertThrows(IOException::class.java) { library.restore(null, noop) }
-        assertEquals("skin", assets.resolve(a).readText())
+        val results = library.restore(null, noop)
+        assertTrue("Kept external change  $b" in results)
+        assertFalse(assets.resolve(a).exists())
         assertEquals("external", assets.resolve(b).readText())
-        assertTrue(library.list().single { it.id == first }.applied)
+        assertFalse(library.list().single { it.id == first }.applied)
+    }
+
+    @Test fun missingAndAlreadyRestoredAssetsReleaseSandboxOwnership() {
+        val original = seed(a, "old version")
+        val id = save("skin", a, b)
+        library.apply(id, noop)
+        assertTrue(original.delete())
+        assertTrue(assets.resolve(b).delete())
+        assertEquals(listOf("Already missing  $a", "Already original  $b"), library.restore(id, noop))
+        assertFalse(original.exists())
+        assertFalse(library.list().single().applied)
+        library.apply(id, noop)
+        library.restore(id, noop)
+        assertFalse(original.exists())
     }
 
     @Test fun interruptedApplyAndRestoreLeaveSnapshotIntact() {
