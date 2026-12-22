@@ -77,9 +77,6 @@ internal fun FavoritesPage(
 internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> Unit) {
     val (hero, from, to) = entry
     val pair = entry.pair
-    val choices by model.choices.favorites.collectAsState()
-    val current = choices[hero.slug]
-    val selected = current == pair
     val links by model.book.links.collectAsState()
     val options = links[pair.key].orEmpty()
     val state by model.ui.collectAsState()
@@ -138,16 +135,7 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                Button({
-                    model.choices.toggle(pair)
-                    if (selected) dismiss()
-                }, Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(when {
-                        selected -> "★ Remove favorite"
-                        current == null -> "☆ Favorite"
-                        else -> "☆ Replace favorite for ${hero.name}"
-                    })
-                }
+                FavoriteAction(model, hero, pair, dismiss)
             }
         }
     }

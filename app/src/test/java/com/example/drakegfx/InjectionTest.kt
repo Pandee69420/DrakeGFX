@@ -1,6 +1,7 @@
 package com.example.drakegfx
 
 import com.example.drakegfx.storage.PackageLibrary
+import com.example.drakegfx.storage.Game
 import com.example.drakegfx.storage.Progress
 import com.example.drakegfx.storage.ProgressUpdate
 import com.example.drakegfx.storage.Stage
@@ -100,6 +101,45 @@ class InjectionTest {
 
     private fun prepare(vararg items: Selection) =
         injector.prepare(items.toList(), progress)
+
+    @Test fun sameHeroRequiresReviewAcrossStartingSkinsEvenWithoutFileConflicts() {
+        val old = save(a, "previous")
+        val next = Selection(Pairing("a", "3", "4"), "New skin")
+        save(next, "next")
+        save(b, "unrelated")
+        library.apply(old, progress)
+        val plan = prepare(b, next)
+        assertTrue(plan.warnings.isEmpty())
+        assertTrue(plan.needsReview(autoSkip = true))
+        assertTrue(plan.needsReview(autoSkip = false))
+        assertTrue(plan.heroWarnings.single().contains(next.label))
+        assertEquals(old, library.list().single { it.applied }.id)
+        assertFalse(prepare(a, b).needsReview(autoSkip = false))
+        assertFalse(Injection(library, Game.INDIA).prepare(listOf(next), progress).needsReview(false))
+        injector.run(plan, null, progress)
+        assertEquals(3, library.list().count { it.applied })
+    }
+
+    @Test fun customHeroWarningSurvivesAutoSkipButCompletelyBlockedSkinsCannotInject() {
+        val customId = save(null, "shared")
+        val custom = Pairing("a", "custom", customId)
+        library.associate(customId, custom.key)
+        save(a, "shared", "new")
+        val blocked = Selection(Pairing("a", "2", "4"), "Blocked")
+        save(blocked, "new")
+        library.apply(customId, progress)
+        val partial = prepare(a)
+        assertTrue(partial.needsReview(true))
+        assertEquals(1, partial.warnings.size)
+        assertEquals(customId, a.pair.appliedFavoriteToReplace(custom, library.list())?.id)
+        assertNull(custom.appliedFavoriteToReplace(custom, library.list()))
+        assertNull(b.pair.appliedFavoriteToReplace(custom, library.list()))
+        injector.run(partial, null, progress)
+        val full = prepare(blocked)
+        assertTrue(full.steps.isEmpty())
+        assertFalse(full.needsReview(true))
+        assertTrue(full.needsReview(false))
+    }
 
     @Test fun bulkProgressTracksSavedSkinsAndFiles() {
         save(a, "one", "two")

@@ -38,7 +38,6 @@ internal fun ImportZipButton(model: LibraryModel, hero: Hero, pair: Pairing? = n
 @Composable
 internal fun CustomSkins(hero: Hero, model: LibraryModel) {
     val ui by model.ui.collectAsState()
-    val favorites by model.choices.favorites.collectAsState()
     Text("Custom ZIPs are saved under ${hero.name}. No starting skin is required.", color = Muted)
     ImportZipButton(model, hero)
     DestinationStatus(model)
@@ -48,13 +47,7 @@ internal fun CustomSkins(hero: Hero, model: LibraryModel) {
             HorizontalDivider(color = Panel)
             Text(skin.name, fontWeight = FontWeight.Bold)
             SkinActions(model, item, skin)
-            TextButton({ model.choices.toggle(item.pair) }) {
-                Text(when (favorites[hero.slug]) {
-                    item.pair -> "★ Remove favorite"
-                    null -> "☆ Favorite"
-                    else -> "☆ Replace favorite for ${hero.name}"
-                })
-            }
+            FavoriteAction(model, hero, item.pair)
         }
     }
     val unassigned = ui.skins.filter { it.pairings.isEmpty() }
@@ -87,14 +80,14 @@ internal fun DestinationStatus(model: LibraryModel, showGameReminder: Boolean = 
 internal fun GameAction(
     model: LibraryModel, label: String, modifier: Modifier = Modifier,
     enabled: Boolean = true, restore: Boolean = false, recovery: Boolean = false,
-    title: String = label, action: () -> Unit
+    title: String = label, explanation: String? = null, action: () -> Unit
 ) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
     val target = ui.target
     val ready = enabled && !ui.busy && ui.recovery == recovery &&
         (target == null || (target in status.games && status.granted))
-    var confirming by remember(target, title) { mutableStateOf(false) }
+    var confirming by remember(target, title, explanation) { mutableStateOf(false) }
     val click = { if (target == null) action() else confirming = true }
     val scheme = MaterialTheme.colorScheme
     Button(
@@ -114,7 +107,10 @@ internal fun GameAction(
     }
     if (confirming && target != null) {
         AlertDialog(onDismissRequest = { confirming = false }, title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = { Text("${target.label} • ${status.games[target] ?: "Unavailable"}\n\nClose the game first. Continue only with authorized cosmetic changes. Restore before updating the game or uninstalling DrakeGFX.") },
+            text = {
+                Text("${target.label} • ${status.games[target] ?: "Unavailable"}\n\nClose the game first. " +
+                    (explanation ?: "Continue only with authorized cosmetic changes. Restore before updating the game or uninstalling DrakeGFX."))
+            },
             dismissButton = { TextButton({ confirming = false }) { Text("Cancel") } },
             confirmButton = {
                 TextButton({ confirming = false; action() }, enabled = ready,
@@ -123,6 +119,34 @@ internal fun GameAction(
                     )) { Text("Confirm") }
             })
     }
+}
+
+@Composable
+internal fun FavoriteAction(model: LibraryModel, hero: Hero, pair: Pairing, onRemove: (() -> Unit)? = null) {
+    val ui by model.ui.collectAsState()
+    val favorites by model.choices.favorites.collectAsState()
+    val current = favorites[hero.slug]
+    val applied = pair.appliedFavoriteToReplace(current, ui.skins)
+    val modifier = if (onRemove == null) Modifier else Modifier.fillMaxWidth().padding(top = 8.dp)
+    if (applied != null) {
+        val shared = if (applied.pairings.size > 1) " This also restores all entries sharing the ZIP." else ""
+        GameAction(model, "☆ Restore & replace favorite", modifier, title = "Replace favorite for ${hero.name}?",
+            explanation = "DrakeGFX will restore ${applied.name} before replacing your favorite. The ZIP stays in your Library.$shared") {
+            model.toggleFavorite(pair, applied.id)
+        }
+        return
+    }
+    val label = when (current) {
+        pair -> "★ Remove favorite"
+        null -> "☆ Favorite"
+        else -> "☆ Replace favorite for ${hero.name}"
+    }
+    val click = {
+        model.toggleFavorite(pair)
+        if (current == pair) onRemove?.invoke()
+    }
+    if (onRemove == null) TextButton(click, enabled = !ui.busy) { Text(label) }
+    else Button(click, modifier, enabled = !ui.busy) { Text(label) }
 }
 
 @Composable

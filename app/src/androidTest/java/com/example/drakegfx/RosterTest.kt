@@ -2,10 +2,60 @@ package com.example.drakegfx
 
 import android.graphics.BitmapFactory
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.drakegfx.storage.PackageLibrary
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class RosterTest {
+    @Test fun replacementRestoresOnlyTheAppliedFavoriteBeforePersistingAndKeepsTheZip() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("replace_test", 0)
+        prefs.edit().clear().commit()
+        val root = Files.createTempDirectory(context.cacheDir.toPath(), "replace").toFile()
+        try {
+            val choices = Choices(prefs)
+            val library = PackageLibrary(root)
+            val old = Pairing("a", "1", "2")
+            val next = Pairing("a", "3", "4")
+            fun saveAndApply(pair: Pairing): String {
+                val bytes = ByteArrayOutputStream()
+                ZipOutputStream(bytes).use {
+                    it.putNextEntry(ZipEntry("Art/android/${pair.to}.unity3d"))
+                    it.write(1)
+                }
+                library.importZip("test.zip", bytes.toByteArray().inputStream(), {}, pairing = { pair.key })
+                val id = library.list().single { pair.key in it.pairings }.id
+                library.apply(id, {})
+                return id
+            }
+            val id = saveAndApply(old)
+            val other = saveAndApply(Pairing("a", "5", "6"))
+            choices.toggle(old)
+            assertThrows(IllegalStateException::class.java) {
+                choices.changeFavorite(next, library.list()) { error("Restore failed") }
+            }
+            assertEquals(old, Choices(prefs).favorites.value["a"])
+            choices.changeFavorite(next, library.list()) {
+                assertEquals(old, Choices(prefs).favorites.value["a"])
+                assertEquals(id, it)
+                library.restoreSelected(setOf(it), {})
+            }
+            assertEquals(next, Choices(prefs).favorites.value["a"])
+            assertEquals(other, library.list().single { it.applied }.id)
+            assertTrue(library.hasValid(id))
+            choices.changeFavorite(old, library.list()) { error("No restore for a missing ZIP") }
+            choices.changeFavorite(next, library.list()) { error("No restore for a saved inactive ZIP") }
+            assertEquals(next, Choices(prefs).favorites.value["a"])
+        } finally {
+            root.deleteRecursively()
+            prefs.edit().clear().apply()
+        }
+    }
+
     @Test fun customLinksAreScopedPersistentAndRemovable() {
         val context = InstrumentationRegistry.getInstrumentation().context
         val pair = Pairing("dyrroth", "851", "853")

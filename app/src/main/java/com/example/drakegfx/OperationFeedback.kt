@@ -29,6 +29,7 @@ internal fun LibraryState.successMessage(): String = when (operation) {
     }
     "Import" -> "Skin added to Library"
     "Assign" -> "Skin assigned"
+    "Replace favorite" -> "Previous skin restored. Favorite replaced."
     "Download" -> "Skin downloaded"
     "Download cancelled" -> "Download cancelled"
     "Recovery" -> "Files recovered"
@@ -66,7 +67,7 @@ internal fun ProgressDialog(
         null -> when (operation) {
             "Download" -> "Downloading ZIP…"
             "Import" -> "Adding skin…"
-            "Restore" -> "Restoring files…"
+            "Restore", "Replace favorite" -> "Restoring files…"
             "Recovery" -> "Recovering files…"
             "Inject" -> "Preparing skins…"
             else -> "Updating library…"
@@ -135,8 +136,11 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
         return
     }
     var expanded by remember { mutableStateOf(false) }
+    val sameHero = !review?.heroWarnings.isNullOrEmpty()
+    val showConflicts = review != null && review.warnings.isNotEmpty() && !model.settings.autoSkip
     AlertDialog(onDismissRequest = dismiss, title = {
         Text(when {
+            sameHero -> "Multiple skins for the same hero"
             review != null -> "Some files overlap"
             ui.failed -> "Couldn’t finish ${ui.operation.lowercase()}"
             ui.operation == "Inject" -> "Some skins were skipped"
@@ -145,8 +149,18 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
     }, text = {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (review != null) {
-                item { Text("Earlier skins keep their files. Skipping shared files may change how a skin looks or sounds.") }
-                items(review.warnings) {
+                if (sameHero) {
+                    item {
+                        Text("Applying multiple skins to one hero can mix their files. " +
+                            if (review.target == null) "This operation affects only the sandbox."
+                            else "The game may detect the changes and ban your account. Restore the existing skin first to avoid mixing.")
+                    }
+                    items(review.heroWarnings) { Text(it, fontWeight = FontWeight.SemiBold) }
+                }
+                if (showConflicts) {
+                    item { Text("Earlier skins keep their files. Skipping shared files may change how a skin looks or sounds.") }
+                }
+                if (showConflicts) items(review.warnings) {
                     val detail = when {
                         it in review.fullyBlocked -> "All files conflict"
                         it.conflicts.size == 1 -> "1 conflict"
@@ -158,7 +172,7 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
             } else {
                 items(issues) { Text(it) }
             }
-            if (review != null || ui.report.size > issues.size) {
+            if (showConflicts || (review == null && ui.report.size > issues.size)) {
                 item { TextButton({ expanded = !expanded }) { Text(if (expanded) "Hide details" else "Show details") } }
                 if (expanded) {
                     items(review?.warnings?.flatMap { it.conflicts } ?: ui.report) {
@@ -169,7 +183,9 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
         }
     }, dismissButton = { if (review != null && review.steps.isNotEmpty()) TextButton(dismiss) { Text("Cancel") } },
         confirmButton = {
-            if (review != null && review.steps.isNotEmpty()) TextButton(model::acceptReview) { Text("Skip conflicts and inject") }
+            if (review != null && review.steps.isNotEmpty()) TextButton(model::acceptReview) {
+                Text(if (sameHero) "Inject anyway" else "Skip conflicts and inject")
+            }
             else TextButton(dismiss) { Text("Done") }
         })
 }

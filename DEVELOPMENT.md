@@ -1,5 +1,13 @@
 # DrakeGFX development
 
+## Multiple skins per hero and favorite replacement · 23 December 2026
+
+Injection preflight groups applied ZIPs by hero on the selected destination, independent of the starting skin or favorite. Single and bulk injections pause before any writes if a planned skin would overlap an existing hero or another skin in the batch. The warning offers Cancel and Inject anyway. Automatic conflict skipping still protects shared paths and cannot suppress the hero warning. Already applied, duplicate and fully blocked ZIPs add no new skin.
+
+Previews and custom skins share the same favorite action. When replacing an applied favorite, the app restores only its ZIP on the selected destination, using the normal confirmation for game files. Restoration must succeed before the new favorite is saved. The previous ZIP remains in the Library. All pairings sharing that ZIP share its applied status. Removing a favorite alone leaves its applied state unchanged.
+
+Both debug APKs built and lint found no issues. All 44 JVM, 14 offline Android and three Python tests passed. Tests covered cross-pairing and custom skin warnings, target isolation, cancellation and override controls, preservation on restore failure and replacement with a temporary sandbox ZIP. No live game files were changed.
+
 ## Catalogue and recent skin releases · 23 December 2026
 
 The offline roster has 134 heroes and 1,105 appearances including defaults. [MLBBDex](https://github.com/achedon12/mlbb/tree/e25f3968dc407fbd98559d10a2e3c698a984ba6d) adds Dori with her default Shepherd of Smiles, portrait and banner, and lists Fredrinn as Tank first. The snapshot has no new alternate skin IDs.

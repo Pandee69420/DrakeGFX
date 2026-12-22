@@ -3,6 +3,7 @@ package com.example.drakegfx
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.packageId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,11 @@ internal fun readSources(data: String, custom: Boolean = false): Sources {
     }
 }
 
+internal fun Pairing.appliedFavoriteToReplace(current: Pairing?, skins: List<LocalSkin>): LocalSkin? {
+    if (current == null || current == this || current.hero != hero) return null
+    return skins.firstOrNull { it.applied && current.key in it.pairings }
+}
+
 /** One preference per hero makes replacing a favorite a single persistent update. */
 internal class Choices(private val prefs: SharedPreferences) {
     private val picks = MutableStateFlow(prefs.all.mapNotNull { (slug, value) ->
@@ -53,6 +59,14 @@ internal class Choices(private val prefs: SharedPreferences) {
         slug to Pairing(slug, parts[0], parts[1])
     }.toMap())
     val favorites = picks.asStateFlow()
+
+    fun changeFavorite(pair: Pairing, skins: List<LocalSkin>, restore: (String) -> List<String>): List<String> {
+        val applied = pair.appliedFavoriteToReplace(picks.value[pair.hero], skins)
+        // Restore may throw. Keep the previous pairing until the transaction has committed.
+        val results = applied?.let { restore(it.id) }.orEmpty()
+        toggle(pair)
+        return results
+    }
 
     fun toggle(pair: Pairing) {
         val remove = picks.value[pair.hero] == pair

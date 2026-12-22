@@ -22,6 +22,21 @@ import org.junit.Test
 class DestinationTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun sameHeroReviewNamesTheSkinAndOffersCancelOrExplicitOverride() {
+        val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
+        val step = InjectionStep("Dori · Seabreeze Whimsy", "fixture", emptyList())
+        val plan = InjectionPlan(Game.INDIA, listOf(step), emptyList(), emptyList(),
+            listOf("Dori · Seabreeze Whimsy\nOther skins on this hero · previous.zip"))
+        val ui = LibraryState(operation = "Inject", target = Game.INDIA, review = plan)
+        compose.setContent { DrakeGFXTheme { OperationFeedback(ui, model) } }
+        compose.onNodeWithText("Multiple skins for the same hero").assertExists()
+        compose.onNodeWithText("ban your account", substring = true).assertExists()
+        compose.onNodeWithText("previous.zip", substring = true).assertExists()
+        compose.onNodeWithText("Some files overlap").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").assertExists()
+        compose.onNodeWithText("Inject anyway").assertExists()
+    }
+
     @Test fun launchShowsBrandBeforeHeroes() {
         val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
         compose.mainClock.autoAdvance = false

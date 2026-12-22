@@ -23,10 +23,10 @@ internal fun List<Selection>.appliedIds(skins: List<LocalSkin>) =
 internal data class InjectionStep(val label: String, val id: String, val conflicts: List<String>)
 internal data class InjectionPlan(
     val target: Game?, val steps: List<InjectionStep>, val notes: List<String>,
-    val fullyBlocked: List<InjectionStep>
+    val fullyBlocked: List<InjectionStep>, val heroWarnings: List<String>
 ) {
     val warnings = steps.filter { it.conflicts.isNotEmpty() } + fullyBlocked
-    fun needsReview(autoSkip: Boolean) = !autoSkip && warnings.isNotEmpty()
+    fun needsReview(autoSkip: Boolean) = heroWarnings.isNotEmpty() || (!autoSkip && warnings.isNotEmpty())
 }
 internal class ReviewNeeded(val plan: InjectionPlan) : Exception()
 
@@ -39,6 +39,13 @@ internal class Injection(private val library: PackageLibrary, private val target
         val fullyBlocked = mutableListOf<InjectionStep>()
         val notes = mutableListOf<String>()
         val used = mutableSetOf<String>()
+        val heroWarnings = mutableListOf<String>()
+        val occupied = mutableMapOf<String, MutableSet<String>>()
+        for (skin in saved.filter { it.applied }) {
+            for (pair in skin.pairings) {
+                occupied.getOrPut(pair.substringBefore(':')) { linkedSetOf() }.add(skin.name)
+            }
+        }
         for ((index, item) in selection.withIndex()) {
             val label = item.label
             val skin = "${index + 1}/${selection.size} • $label"
@@ -71,10 +78,16 @@ internal class Injection(private val library: PackageLibrary, private val target
                 notes += "All files conflict • $label\n${blocked.joinToString("\n")}"
                 continue
             }
+            // Check the hero even when both ZIPs have completely different paths.
+            val existing = occupied.getOrPut(item.pair.hero) { linkedSetOf() }
+            if (existing.isNotEmpty()) {
+                heroWarnings += "$label\nOther skins on this hero · ${existing.joinToString()}"
+            }
+            existing.add(label)
             steps += step
             reserved += available
         }
-        return InjectionPlan(target, steps, notes, fullyBlocked)
+        return InjectionPlan(target, steps, notes, fullyBlocked, heroWarnings)
     }
 
     /** Each skin commits independently. A failed write leaves prior successes restorable. */

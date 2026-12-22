@@ -166,9 +166,28 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         return withGameAccess(context, game, action)
     }
 
-    fun restore(ids: Set<String>?) = execute("Restore") { progress ->
+    fun toggleFavorite(pair: Pairing, restoreId: String? = null) {
+        val ui = state.value
+        if (ui.busy) return
+        val current = choices.favorites.value[pair.hero]
+        if (pair.appliedFavoriteToReplace(current, ui.skins)?.id != restoreId) return
+        if (restoreId == null) {
+            choices.toggle(pair)
+            return
+        }
+        execute("Replace favorite") { progress ->
+            choices.changeFavorite(pair, library.list(ui.target)) { id ->
+                check(id == restoreId) { "Applied favorite changed. Try again." }
+                restoreSelected(setOf(id), progress)
+            }
+        }
+    }
+
+    fun restore(ids: Set<String>?) = execute("Restore") { restoreSelected(ids, it) }
+
+    private fun restoreSelected(ids: Set<String>?, progress: Progress): List<String> {
         val game = state.value.target
-        if (game == null) library.restoreSelected(ids, progress)
+        return if (game == null) library.restoreSelected(ids, progress)
         else access(game) { library.transactions(game).restoreSelected(ids, it, progress) }
     }
 
