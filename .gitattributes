@@ -1,0 +1,8 @@
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+/LICENSE text eol=lf
+/app/src/main/assets/GPL-3.0.txt text eol=lf
+*.jar binary
+*.webp binary
+*.jpg binary
+*.png binary

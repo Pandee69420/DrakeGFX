@@ -34,7 +34,7 @@ private val fade = Brush.verticalGradient(listOf(Color.Transparent, Ink.copy(alp
 private val round = RoundedCornerShape(18.dp)
 
 @Composable
-internal fun DrakeApp(model: LibraryModel) {
+internal fun DrakeApp(model: LibraryModel, help: HelpState = model.help) {
     val roster by model.heroes.collectAsState()
     var opening by rememberSaveable { mutableStateOf(true) }
     if (opening) LaunchedEffect(Unit) {
@@ -54,6 +54,14 @@ internal fun DrakeApp(model: LibraryModel) {
     var role by rememberSaveable { mutableStateOf("All") }
     val ui by model.ui.collectAsState()
     val grid = rememberLazyGridState()
+    var showHelp by rememberSaveable { mutableStateOf(false) }
+    if (help.needsWelcome || showHelp) {
+        HelpScreen(welcome = help.needsWelcome) {
+            if (help.needsWelcome) help.finishWelcome()
+            showHelp = false
+        }
+        return
+    }
     val hero = heroes.find { it.slug == selected }
     BackHandler(tab != "Heroes" || hero != null) {
         if (tab != "Heroes") tab = "Heroes" else selected = null
@@ -63,7 +71,7 @@ internal fun DrakeApp(model: LibraryModel) {
             Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                 when {
                     tab == "Library" -> LibraryScreen(model, heroes)
-                    tab == "Settings" -> SettingsScreen(model)
+                    tab == "Settings" -> SettingsScreen(model, onHelp = { showHelp = true })
                     tab == "Favorites" -> FavoritesPage(heroes, favorites, model)
                     hero != null -> key(hero.slug) {
                         HeroPage(hero, model, links, favorites[hero.slug]) { selected = null }

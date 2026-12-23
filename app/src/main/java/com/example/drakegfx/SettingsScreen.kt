@@ -37,7 +37,7 @@ internal class AppSettings(private val prefs: SharedPreferences) {
 }
 
 @Composable
-internal fun SettingsScreen(model: LibraryModel) {
+internal fun SettingsScreen(model: LibraryModel, onHelp: () -> Unit) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
     LaunchedEffect(model) { model.connection.refresh() }
@@ -47,7 +47,11 @@ internal fun SettingsScreen(model: LibraryModel) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Settings", Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = onHelp) { Text("Help") }
+                }
             }
             item { DestinationCard(ui, status, model::select) }
             item { ServiceCard(status, model.connection) }

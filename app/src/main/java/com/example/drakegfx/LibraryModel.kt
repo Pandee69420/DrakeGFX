@@ -46,6 +46,7 @@ internal data class LibraryState(
 internal class LibraryModel(application: Application) : AndroidViewModel(application) {
     val connection = ShizukuConnection(application.packageManager)
     val settings = AppSettings(application.getSharedPreferences("settings", 0))
+    val help = HelpState(application.getSharedPreferences("onboarding", 0))
     val choices = Choices(application.getSharedPreferences("favorites", 0))
     val book = SourceBook(application)
     private val downloads = application.getSharedPreferences("downloads", 0)

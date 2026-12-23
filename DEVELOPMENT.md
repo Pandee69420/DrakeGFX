@@ -1,5 +1,33 @@
 # DrakeGFX development
 
+## v1.1 release preparation · 24 December 2026
+
+Both Android variants use version code 2. The signed release is version 1.1 and debug is 1.1-debug. The release includes first-launch Help, the source catalogue, GPL-3.0-only terms for DrakeGFX and separate third-party notices. Keep the bundled `GPL-3.0.txt` identical to the repository's `LICENSE`.
+
+Before publishing, confirm redistribution rights for the bundled artwork and data, including the reviewed additions. The upstream MIT notice explicitly excludes game artwork and wiki data. Public listing metadata does not establish permission to distribute a linked archive. Review linked sources and remove unauthorized entries before distribution. Keep sample ZIPs, credentials, local history backups and generated outputs out of Git.
+
+For a release, run the Gradle checks for both build types and the Python catalogue tests. Verify the signed APK's application ID, version, certificate and upgrade path. Publish the APK and its SHA-256 checksum alongside the matching source at the release tag. Keep the release key private. The [README](README.md) covers installation and building from source. The [changelog](CHANGELOG.md) summarizes changes since v1.0.
+
+## Shorter Help and restored release key · 24 December 2026
+
+The welcome screen and Settings share the revised MLBB introduction, account warning and usage tips. The guide now explains skin mixing separately from the ban warning and removes the skin-count anecdote. The Library and Favorites summary replaces the previous Inject all reminder. Shizuku instructions and app behavior are unchanged.
+
+The owner restored the original signing file from backup. Keytool read the private key entry and its certificate matched the previous release. Gradle signed the updated APK at `app/build/outputs/apk/release/app-release.apk`. Android’s signature verifier confirmed the original fingerprint, and an isolated API 37 emulator accepted the update over `artifacts/DrakeGFX-Help-release.apk` without uninstalling. Checked the revised text on the installed release.
+
+Both variants built and passed lint. All 45 debug JVM, 16 release JVM and 15 offline Android tests passed. No game files were changed.
+
+## First-launch Help · 23 December 2026
+
+Both builds show a scrollable welcome guide after the opening logo. Continue to Heroes or Android Back records dismissal. Closing the app or following a link before dismissal leaves the welcome pending. Settings has a Help button that reopens the guide and returns to Settings. Existing installations see the guide once when first updated to this build.
+
+`HelpState` stores the dismissal in a dedicated `onboarding` preference file. Cloud backups and device transfers exclude only that file so a new installation can show Help even after restoring other preferences. The guide opens the [official Shizuku wireless debugging instructions](https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging) in the browser and offers a selectable URL when no browser is available.
+
+The guide covers game edition selection, permission, ZIP imports, downloads, Favorites, injection and restoration. It explains the account risk of changing game files by any method, advises finishing matches and closing the game first, and recommends one skin per hero to avoid mixing effects.
+
+Both variants built and passed lint. All 45 debug JVM, 16 release JVM and 15 offline Android tests passed. The signed release was checked on an isolated API 37 emulator for fresh launch, dismissal, cold restart, Help from Settings, rotation, Android Back and a replacement install. The wireless debugging link was checked against the official page and the missing-browser fallback was tested with a simulated browser failure. No game files were changed.
+
+**Signing issue resolved on 24 December.** A packaging attempt failed when Windows and keytool reported the configured `release.p12` as zero bytes. The cause is unknown. The original signed Help build was preserved at `artifacts/DrakeGFX-Help-release.apk`. No new key was substituted.
+
 ## Installable release APK · 23 December 2026
 
 Run `gradlew.bat :app:assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`. The previous unsigned APK failed on a fresh API 37 emulator with `INSTALL_PARSE_FAILED_NO_CERTIFICATES`. The release build now uses a dedicated signing certificate. Debug keeps its existing Android debug signature and separate application ID.

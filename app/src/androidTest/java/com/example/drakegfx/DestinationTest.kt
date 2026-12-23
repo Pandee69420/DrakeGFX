@@ -1,7 +1,10 @@
 package com.example.drakegfx
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOn
@@ -37,10 +40,15 @@ class DestinationTest {
         compose.onNodeWithText("Inject anyway").assertExists()
     }
 
-    @Test fun launchShowsBrandBeforeHeroes() {
+    private val welcomePrefs get() = InstrumentationRegistry.getInstrumentation().context
+        .getSharedPreferences("test_welcome", 0)
+
+    @Test fun firstLaunchShowsHelpAfterBrandAndSettingsReopensIt() {
         val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
+        welcomePrefs.edit().clear().commit()
+        val help = HelpState(welcomePrefs)
         compose.mainClock.autoAdvance = false
-        compose.setContent { DrakeGFXTheme { DrakeApp(model) } }
+        compose.setContent { DrakeGFXTheme { DrakeApp(model, help) } }
         compose.onNodeWithText("DrakeGFX").assertExists()
         compose.onNodeWithText("Skin Manager for MLBB").assertExists()
         compose.onNodeWithText("Heroes").assertDoesNotExist()
@@ -48,12 +56,44 @@ class DestinationTest {
         compose.waitUntil(10_000) { model.heroes.value != null }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Skin Manager for MLBB").assertDoesNotExist()
+        compose.onNodeWithText("Welcome to DrakeGFX").assertExists()
+        compose.onNodeWithText("Account ban risk").assertExists()
+        compose.onNodeWithText("Search heroes").assertDoesNotExist()
+        check(HelpState(welcomePrefs).needsWelcome)
+        compose.onNodeWithText("Continue to Heroes").performClick()
         compose.onNodeWithText("Search heroes").assertExists()
+        check(!HelpState(welcomePrefs).needsWelcome)
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Help").performClick()
+        compose.onNodeWithText("DrakeGFX help").assertExists()
+        compose.onNodeWithText("Back to Settings").performClick()
+        compose.onNodeWithText("Help").assertExists()
+    }
+
+    @Test fun guideTargetsWirelessDebuggingAndShowsCopyableLinkWhenNoBrowserIsAvailable() {
+        var requested = ""
+        val browser = object : UriHandler {
+            override fun openUri(uri: String) {
+                requested = uri
+                throw IllegalArgumentException("No browser")
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalUriHandler provides browser) {
+                DrakeGFXTheme { HelpScreen(welcome = false) {} }
+            }
+        }
+        compose.onNodeWithText("Official wireless debugging guide", substring = true)
+            .performScrollTo().performClick()
+        check(requested == "https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging")
+        compose.onNodeWithText(requested).performScrollTo().assertExists()
+        compose.onNodeWithText("Apply and restore skins").performScrollTo().assertExists()
     }
 
     @Test fun doriBasicSkinOpensWithoutABundledDownload() {
         val model = compose.runOnIdle { ViewModelProvider(compose.activity)[LibraryModel::class.java] }
-        compose.setContent { DrakeGFXTheme { DrakeApp(model) } }
+        val help = HelpState(welcomePrefs).apply { finishWelcome() }
+        compose.setContent { DrakeGFXTheme { DrakeApp(model, help) } }
         compose.waitUntil(10_000) { model.heroes.value != null }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Search heroes").performTextInput("Dori")
