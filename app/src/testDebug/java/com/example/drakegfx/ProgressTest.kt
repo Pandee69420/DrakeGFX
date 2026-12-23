@@ -19,6 +19,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class ProgressTest {
+    // Exercise cancellation with an active private installation.
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun cancellingAStalledReadDisconnectsAndRejectsLateData() {

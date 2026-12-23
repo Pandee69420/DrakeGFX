@@ -1,7 +1,15 @@
+import com.android.build.api.variant.HostTestBuilder
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val signingDir = rootProject.file(providers.gradleProperty("drakegfx.signingDir")
+    .getOrElse("${System.getProperty("user.home")}/.android/DrakeGFX"))
+val releaseStore = signingDir.resolve("release.p12")
+val releasePassword = signingDir.resolve("release.password")
+    .takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null }
 
 android {
     namespace = "com.example.drakegfx"
@@ -19,8 +27,23 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStore
+            storeType = "PKCS12"
+            storePassword = releasePassword
+            keyAlias = "drakegfx"
+            keyPassword = releasePassword
+        }
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -34,6 +57,22 @@ android {
     buildFeatures {
         aidl = true
         compose = true
+    }
+}
+
+// A checkout without release credentials must still support debug builds and tests.
+if (!releaseStore.isFile || releasePassword == null) {
+    tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+        doFirst {
+            throw GradleException("Restore release.p12 and release.password in ~/.android/DrakeGFX " +
+                "or set -Pdrakegfx.signingDir to the directory containing them.")
+        }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
     }
 }
 

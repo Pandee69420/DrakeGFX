@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.drakegfx.storage.LocalSkin
 import com.example.drakegfx.storage.Game
+import com.example.drakegfx.storage.localMode
 import com.example.drakegfx.ui.theme.*
 
 @Composable
@@ -117,7 +118,8 @@ internal fun Brand(target: Game?) {
         Text("GFX", color = Lime, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Spacer(Modifier.weight(1f))
         val accent = MaterialTheme.colorScheme.secondary
-        Text(target?.label?.uppercase() ?: "SANDBOX", Modifier.background(accent.copy(alpha = .12f), RoundedCornerShape(8.dp))
+        val label = target?.label ?: localMode?.label ?: "No edition"
+        Text(label.uppercase(), Modifier.background(accent.copy(alpha = .12f), RoundedCornerShape(8.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp), color = accent, fontWeight = FontWeight.Bold,
             fontSize = 11.sp, letterSpacing = 1.sp)
     }
@@ -141,7 +143,9 @@ private fun Summary(ui: LibraryState) {
         val title = @Composable {
             Column {
                 Text("Skin library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(ui.target?.let { "Managing skins for ${it.label}." } ?: "Sandbox changes stay inside DrakeGFX.",
+                Text(ui.target?.let { "Managing skins for ${it.label}." }
+                    ?: localMode?.let { "${it.label} changes stay inside DrakeGFX." }
+                    ?: "Choose a game edition in Settings to manage applied skins.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }

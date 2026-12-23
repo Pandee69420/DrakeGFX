@@ -35,7 +35,8 @@ internal data class LocalSkin(
 internal class PackageLibrary(private val root: File) {
     private val packages = root.resolve("packages")
     private val incoming = root.resolve("incoming")
-    private val sandbox = Sandbox(root.resolve("test"))
+    private val local = localMode?.open?.invoke(root)
+    private fun requireLocal() = checkNotNull(local) { "Select a game edition in Settings." }
     fun transactions(game: Game) = GameTransactions(root.resolve("installations/${game.appId}"))
     private fun directory(id: String): File {
         require(packageId.matches(id))
@@ -44,7 +45,7 @@ internal class PackageLibrary(private val root: File) {
 
     fun list(game: Game? = null): List<LocalSkin> {
         incoming.clearPrivateTree()
-        val active = if (game == null) sandbox.active() else transactions(game).activeIds()
+        val active = if (game == null) local?.active().orEmpty() else transactions(game).activeIds()
         return packages.ensureDirectory().listFilesOrThrow().map { dir ->
             require(packageId.matches(dir.name))
             val info = dir.resolve("info").readLines()
@@ -52,7 +53,7 @@ internal class PackageLibrary(private val root: File) {
             val applied = dir.name in active
             val skipped = when {
                 !applied -> 0
-                game == null -> count - sandbox.appliedCount(dir.name)
+                game == null -> count - requireLocal().appliedCount(dir.name)
                 else -> count - transactions(game).appliedCount(dir.name)
             }
             val pairs = dir.resolve("pairings")
@@ -82,7 +83,7 @@ internal class PackageLibrary(private val root: File) {
 
     fun paths(id: String) = openVerified(id).use { archive -> archive.plan().map { it.path } }
 
-    fun ownedPaths(game: Game?) = if (game == null) sandbox.ownedPaths() else transactions(game).ownedPaths()
+    fun ownedPaths(game: Game?) = if (game == null) requireLocal().ownedPaths() else transactions(game).ownedPaths()
 
     fun importZip(name: String, input: InputStream, progress: Progress,
                   expected: String? = null, pairing: ((String) -> String)? = null,
@@ -125,7 +126,7 @@ internal class PackageLibrary(private val root: File) {
     }
 
     fun delete(id: String): List<String> {
-        check(id !in sandbox.active() && Game.entries.none { transactions(it).owns(id) }) {
+        check(id !in local?.active().orEmpty() && Game.entries.none { transactions(it).owns(id) }) {
             "Restore or recover this skin in every target before deleting it"
         }
         incoming.clearPrivateTree()
@@ -140,10 +141,8 @@ internal class PackageLibrary(private val root: File) {
         return SkinArchive(zip)
     }
 
-    fun seed(id: String) = openVerified(id).use { sandbox.seed(it.plan().first().path) }
-
     fun apply(id: String, progress: Progress, approved: List<String>? = null) =
-        openVerified(id).use { archive -> sandbox.apply(id, archive, progress, approved) }
+        requireLocal().let { store -> openVerified(id).use { store.apply(id, it, progress, approved) } }
 
     fun applyGame(id: String, game: Game, assets: GameAssets, progress: Progress,
                   approved: List<String>? = null) =
@@ -151,7 +150,7 @@ internal class PackageLibrary(private val root: File) {
 
     fun restore(id: String?, progress: Progress) = restoreSelected(id?.let { setOf(it) }, progress)
 
-    fun restoreSelected(ids: Set<String>?, progress: Progress) = sandbox.restoreSelected(ids, progress)
+    fun restoreSelected(ids: Set<String>?, progress: Progress) = requireLocal().restoreSelected(ids, progress)
 }
 
 internal fun File.listFilesOrThrow() = checkNotNull(listFiles()) { "Cannot read $name" }

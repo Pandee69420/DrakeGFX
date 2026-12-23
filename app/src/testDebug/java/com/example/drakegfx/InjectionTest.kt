@@ -2,6 +2,8 @@ package com.example.drakegfx
 
 import com.example.drakegfx.storage.PackageLibrary
 import com.example.drakegfx.storage.Game
+import com.example.drakegfx.storage.initialGame
+import com.example.drakegfx.storage.canModify
 import com.example.drakegfx.storage.Progress
 import com.example.drakegfx.storage.ProgressUpdate
 import com.example.drakegfx.storage.Stage
@@ -14,6 +16,14 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class InjectionTest {
+    @Test fun debugDefaultsToPrivateStorageEvenWithOneGameInstalled() {
+        val games = setOf(Game.INDIA)
+        assertNull(initialGame(null, games))
+        assertTrue(canModify(null, games, false))
+        assertEquals(Game.INDIA, initialGame(Game.INDIA.appId, games))
+        assertFalse(canModify(Game.INDIA, games, false))
+    }
+
     @get:Rule val folder = TemporaryFolder()
     private val library by lazy { PackageLibrary(folder.root) }
     private val injector by lazy { Injection(library, null) }

@@ -86,11 +86,12 @@ class PackageLibraryTest {
 
     @Test fun backupFixtureIsNeverOverwrittenAndCorruptBackupsBlockRestore() {
         val id = save("a", a, b)
-        library.seed(id)
+        val sandbox = Sandbox(temp.root.resolve("test"))
+        sandbox.seed(a)
         val original = assets.resolve(a).readText()
-        assertThrows(IllegalStateException::class.java) { library.seed(id) }
+        assertThrows(IllegalStateException::class.java) { sandbox.seed(a) }
         assertTrue(library.apply(id, noop).first().startsWith("Backed up"))
-        assertThrows(IllegalStateException::class.java) { library.seed(id) }
+        assertThrows(IllegalStateException::class.java) { sandbox.seed(a) }
         val record = tree.resolve("records/$id")
         record.resolve("original/$a").writeText("broken")
         assertThrows(IOException::class.java) { library.restore(id, noop) }

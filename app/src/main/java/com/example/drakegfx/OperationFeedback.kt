@@ -152,7 +152,7 @@ internal fun OperationFeedback(ui: LibraryState, model: LibraryModel) {
                 if (sameHero) {
                     item {
                         Text("Applying multiple skins to one hero can mix their files. " +
-                            if (review.target == null) "This operation affects only the sandbox."
+                            if (review.target == null) "This test leaves your game unchanged."
                             else "The game may detect the changes and ban your account. Restore the existing skin first to avoid mixing.")
                     }
                     items(review.heroWarnings) { Text(it, fontWeight = FontWeight.SemiBold) }

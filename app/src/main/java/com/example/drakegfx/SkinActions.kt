@@ -12,6 +12,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.drakegfx.storage.LocalSkin
+import com.example.drakegfx.storage.canModify
+import com.example.drakegfx.storage.localMode
 import com.example.drakegfx.ui.theme.*
 
 internal fun LocalSkin.deletionNotice(title: String) = buildString {
@@ -66,10 +68,14 @@ internal fun CustomSkins(hero: Hero, model: LibraryModel) {
 internal fun DestinationStatus(model: LibraryModel, showGameReminder: Boolean = true) {
     val ui by model.ui.collectAsState()
     val status by model.connection.status.collectAsState()
-    Text("Destination  ·  ${ui.target?.label ?: "Sandbox"}", color = MaterialTheme.colorScheme.secondary)
+    Text("Destination  ·  ${ui.target?.label ?: localMode?.label ?: "None selected"}", color = MaterialTheme.colorScheme.secondary)
     when {
         ui.recovery -> Text("Open Library to recover the interrupted operation.", color = MaterialTheme.colorScheme.error)
-        ui.target == null -> Text("Sandbox leaves your game unchanged.", color = Muted)
+        ui.target == null -> Text(when {
+            localMode != null -> "${localMode.label} leaves your game unchanged."
+            status.games.isEmpty() -> "Install MLBB to inject skins. You can still save downloads."
+            else -> "Select your game edition in Settings to inject skins."
+        }, color = Muted)
         ui.target !in status.games || !status.granted ->
             Text("Check the installation and Shizuku access in Settings.", color = Muted)
         showGameReminder -> Text("Close the game first. Inject only permitted changes.", color = Muted)
@@ -86,7 +92,7 @@ internal fun GameAction(
     val status by model.connection.status.collectAsState()
     val target = ui.target
     val ready = enabled && !ui.busy && ui.recovery == recovery &&
-        (target == null || (target in status.games && status.granted))
+        canModify(target, status.games.keys, status.granted)
     var confirming by remember(target, title, explanation) { mutableStateOf(false) }
     val click = { if (target == null) action() else confirming = true }
     val scheme = MaterialTheme.colorScheme

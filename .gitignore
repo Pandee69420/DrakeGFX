@@ -15,4 +15,8 @@
 /.kotlin/
 /sample_skins/
 /tools/__pycache__/
+*.jks
+*.keystore
+*.p12
+release.password
 local.properties

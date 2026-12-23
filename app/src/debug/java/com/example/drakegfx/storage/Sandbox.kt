@@ -4,6 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 
+internal val localMode: LocalMode? = LocalMode("Sandbox") { Sandbox(it.resolve("test")) }
+
 private data class Change(val path: String, val installed: String, val original: String) {
     fun encode() = "$path\t$installed\t$original"
 
@@ -23,7 +25,7 @@ private data class Change(val path: String, val installed: String, val original:
  * Only complete snapshots are published. A process restart rolls back an interrupted swap
  * or discards the previous snapshot if publication already succeeded.
  */
-internal class Sandbox(private val root: File) {
+internal class Sandbox(private val root: File) : LocalStore {
     private val current = root.resolve("current")
     private val previous = root.resolve("previous")
     private val next = root.resolve("next")
@@ -38,7 +40,7 @@ internal class Sandbox(private val root: File) {
         current.resolve("records").ensureDirectory()
     }
 
-    fun active(): Set<String> {
+    override fun active(): Set<String> {
         recover()
         return current.resolve("records").listFilesOrThrow().map {
             check(packageId.matches(it.name) && it.isDirectory) { "Unexpected restore record" }
@@ -46,8 +48,8 @@ internal class Sandbox(private val root: File) {
         }.toSet()
     }
 
-    fun appliedCount(id: String) = changes(id).size
-    fun ownedPaths() = active().flatMap { id -> changes(id).map { it.path } }
+    override fun appliedCount(id: String) = changes(id).size
+    override fun ownedPaths() = active().flatMap { id -> changes(id).map { it.path } }
 
     private fun changes(id: String): List<Change> {
         val record = current.resolve("records/$id")
@@ -95,8 +97,8 @@ internal class Sandbox(private val root: File) {
         }
     }
 
-    fun apply(id: String, archive: SkinArchive, progress: Progress,
-              approved: List<String>? = null): List<String> {
+    override fun apply(id: String, archive: SkinArchive, progress: Progress,
+                       approved: List<String>?): List<String> {
         val owned = active()
         require(packageId.matches(id) && id !in owned) { "Already applied" }
         val existing = owned.flatMap { changes(it) }
@@ -128,7 +130,7 @@ internal class Sandbox(private val root: File) {
         }
     }
 
-    fun restoreSelected(ids: Set<String>?, progress: Progress): List<String> {
+    override fun restoreSelected(ids: Set<String>?, progress: Progress): List<String> {
         val records = active().selectForRestore(ids).associateWith { changes(it) }
         val total = records.values.sumOf { it.size }
         check(total > 0) { "Nothing to restore" }

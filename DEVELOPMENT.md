@@ -1,5 +1,32 @@
 # DrakeGFX development
 
+## Installable release APK · 23 December 2026
+
+Run `gradlew.bat :app:assembleRelease` and install `app/build/outputs/apk/release/app-release.apk`. The previous unsigned APK failed on a fresh API 37 emulator with `INSTALL_PARSE_FAILED_NO_CERTIFICATES`. The release build now uses a dedicated signing certificate. Debug keeps its existing Android debug signature and separate application ID.
+
+The Windows signing folder is `%USERPROFILE%\.android\DrakeGFX`. It contains the PKCS12 keystore `release.p12` (alias `drakegfx`) and `release.password`. The folder and files are restricted to the current user. Keep an encrypted backup of both files outside the repository. Future APK updates require the same signing identity. On another build machine, restore both files under the same user-relative path or provide the folder in PowerShell with `gradlew.bat :app:assembleRelease '-Pdrakegfx.signingDir=C:\private\DrakeGFX'`. Missing credentials block release packaging while debug builds remain available. Never distribute the signing files.
+
+The release certificate SHA-256 fingerprint is `AE1C471DEFBBCE5B8EE45389AD191755FE373B9520A4D16909A8CB731BF4E5F0`. Check it with `apksigner verify --verbose --print-certs`. An older debug-signed installation using the original application ID cannot be upgraded with this certificate. Restore applied skins from the old installation before removing it. Uninstalling deletes its private library and backups.
+
+Verified the Gradle output with Android's signature and alignment tools. The signed APK installed and opened on the fresh emulator. Repackaging with the saved key produced the same APK and a same-version replacement install succeeded. The app opened after a cold restart. The APK contained no sandbox implementation or signing files. Both variants built, all 16 release JVM tests passed and release lint was clean. The missing-key check blocked release packaging and allowed debug. No physical devices or live game files were touched.
+
+## Debug and release destinations · 23 December 2026
+
+| Variant | Launcher name | Application ID | First launch |
+| --- | --- | --- | --- |
+| Debug | DrakeGFX Debug | `com.example.drakegfx.debug` | Private Sandbox, with installed game editions available in Settings |
+| Release | DrakeGFX | `com.example.drakegfx` | Selects the only installed edition, or waits for a choice in Settings |
+
+Release remembers the selected game. If that edition is missing at launch, DrakeGFX leaves the destination unset and never silently switches to the other game. Browsing, favorites, ZIP imports and downloads remain available. Game operations require an installed edition, Shizuku access and confirmation. The available editions remain India and Global.
+
+Only `src/debug` supplies the Sandbox implementation and label. The release source set provides no local destination. Shared storage can read the ZIP library with no game selected, rejects local writes in release and ignores legacy private test records. Game ownership checks, originals and recovery journals still apply per edition. The Shizuku provider authority follows the application ID.
+
+**Switching builds** is safest after restoring applied skins in the app that applied them. The two installations have separate downloads, preferences, Shizuku grants and restore records. Avoid managing the same game from both installations at once. Earlier debug APKs used the release application ID. Android requires a compatible signing key for an in-place upgrade. Uninstalling clears private files including backups.
+
+Build with `gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease`. The installable debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. See the signing instructions above for the release APK.
+
+Verification used `gradlew.bat :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug :app:lintRelease`. Gradle explicitly enables release host tests. All 45 debug and 16 release JVM tests passed, including temporary game directory tests in both variants. Both lint reports were clean. All 14 offline instrumentation tests passed under `com.example.drakegfx.debug.test`. On an isolated API 37 emulator, a disposable copy of the release APK signed with the debug key ran alongside debug. Home, Library and Settings showed no sandbox and both missing editions were disabled. The release DEX contained no sandbox class or text. The temporary emulator and signed test copy were removed. No live game files or Shizuku permissions were used.
+
 ## SFile uploaders and coverage · 23 December 2026
 
 The bundled catalogue grew from 2,102 to 3,416 pairings across 130 heroes. It now has 9,973 links, including 8,985 SFile browser pages across 3,405 pairings. Of the 6,923 newly listed SFile URLs, 13 replace older uploads from the same account for the same pairing. The catalogue gained 1,314 previously unsupported pairings and 189 previously unsupported target skins. All five pairings that depended exclusively on SafeFileKu or ScriptMLBB.com have SFile replacements. Removed 57 SafeFileKu and 116 ScriptMLBB.com links. GitHub, ModsFire, MediaFire and user-added links are preserved.
@@ -192,7 +219,7 @@ The three Dyrroth/Selena collisions below have distinct payloads in each ZIP. Ke
 
 ## Current build · Edition selection and resource routing
 
-The shared offline library now supports a private sandbox and two installed-game destinations. The first launch selects Sandbox. The picker saves the user's explicit choice across restarts and disables absent editions. If the selected game disappears, operations remain unavailable until the user changes targets or reinstalls the game. Package visibility and version names refresh on resume and on demand. No package name in an archive can change the selected destination.
+The original test build supported a private sandbox and two installed-game destinations. Sandbox remains the debug default. See the variant notes above for release behavior. The picker saves the user's explicit choice across restarts and disables absent editions. Package visibility and version names refresh on resume and on demand. No package name in an archive can change the selected destination.
 
 | Target | Primary user directory confirmed by project owner |
 | --- | --- |

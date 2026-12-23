@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import com.example.drakegfx.storage.Game
+import com.example.drakegfx.storage.localMode
 import com.example.drakegfx.ui.theme.*
 
 internal class AppSettings(private val prefs: SharedPreferences) {
@@ -103,11 +104,17 @@ internal fun DestinationCard(ui: LibraryState, status: Connection, select: (Game
     PanelCard {
         Text("Destination", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(ui.target == null, { select(null) }, { Text("Sandbox") }, enabled = !ui.busy)
+            localMode?.let { mode ->
+                FilterChip(ui.target == null, { select(null) }, { Text(mode.label) }, enabled = !ui.busy)
+            }
             Game.entries.forEach { game ->
                 FilterChip(ui.target == game, { select(game) }, { Text(game.label) },
                     enabled = !ui.busy && game in status.games)
             }
+        }
+        if (localMode == null && ui.target == null) {
+            Text(if (status.games.isEmpty()) "Install MLBB, then tap Refresh."
+                else "Select the edition you play.", color = Muted)
         }
         Game.entries.forEach { game ->
             Text("${game.label}  •  ${status.games[game] ?: "Not detected"}", color = Muted,

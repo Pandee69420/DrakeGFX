@@ -17,6 +17,8 @@ import com.example.drakegfx.storage.ProgressUpdate
 import com.example.drakegfx.storage.downloadZip
 import com.example.drakegfx.storage.BrowserRequest
 import com.example.drakegfx.storage.hashAndCopy
+import com.example.drakegfx.storage.initialGame
+import com.example.drakegfx.storage.localMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,15 +52,16 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
     private val resolver = application.contentResolver
     private val library = PackageLibrary(application.noBackupFilesDir.resolve("drake"))
     private val preferences = application.getSharedPreferences("targets", 0)
-    private val state = MutableStateFlow(LibraryState(target = Game.entries.find {
-        it.appId == preferences.getString("selected", null)
-    }))
+    private val state = MutableStateFlow(LibraryState(target = initialGame(
+        preferences.getString("selected", null), connection.status.value.games.keys
+    )))
     val ui = state.asStateFlow()
     val heroes = flow { emit(application.assets.roster()) }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
+        state.value.target?.let { game -> preferences.edit { putString("selected", game.appId) } }
         execute("Reading library") {
             book.load(application.assets.open("sources.json").bufferedReader().use { readSources(it.readText()) })
             // Older builds had no association record. Only migrate a known digest or direct URL.
@@ -151,6 +154,8 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
 
     fun select(game: Game?) {
         if (state.value.busy) return
+        if (game == null && localMode == null) return
+        if (game != null && game !in connection.status.value.games) return
         preferences.edit { putString("selected", game?.appId) }
         state.value = LibraryState(target = game)
         execute("Reading library") { emptyList() }
