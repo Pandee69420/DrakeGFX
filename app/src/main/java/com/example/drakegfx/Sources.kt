@@ -17,13 +17,15 @@ internal data class Pairing(val hero: String, val from: String, val to: String) 
 
 internal data class Source(
     val name: String, val url: String, val sha256: String? = null,
-    val direct: Boolean = sha256 != null, val custom: Boolean = false
+    val direct: Boolean = sha256 != null, val custom: Boolean = false,
+    val uploader: String? = null
 ) {
     val host = URI(url).let {
         require(it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null &&
             '\\' !in url && url.length <= 2048) { "Use a public HTTPS URL" }
         it.host
     }
+    val credit get() = uploader?.let { "$host · Uploaded by $it" }
 
     init {
         require(name.isNotBlank() && name.length <= 100)
@@ -41,7 +43,8 @@ internal fun readSources(data: String, custom: Boolean = false): Sources {
             val row = rows.getJSONObject(i)
             val sha = row.optString("sha256").ifBlank { null }
             Source(row.getString("name"), row.getString("url"), sha,
-                row.optBoolean("direct", sha != null), custom)
+                row.optBoolean("direct", sha != null), custom,
+                if (custom) null else row.optString("uploader").trim().ifBlank { null })
         }
     }
 }
@@ -84,7 +87,11 @@ internal class SourceBook(context: Context) {
 
     @Synchronized fun load(data: Sources) {
         supplied = data
-        all.value = data + user.mapValues { (key, extras) -> extras + data[key].orEmpty() }
+        all.value = data + user.mapValues { (key, extras) ->
+            // A previously custom URL may now have a credited catalogue entry.
+            val bundled = data[key].orEmpty().associateBy { it.url }.toMutableMap()
+            extras.map { it.copy(uploader = bundled.remove(it.url)?.uploader) } + bundled.values
+        }
     }
 
     @Synchronized fun update(pair: Pairing, source: Source, remove: Boolean) {
@@ -92,7 +99,7 @@ internal class SourceBook(context: Context) {
         val key = pair.key
         val items = user[key].orEmpty()
         if (!remove) require(all.value[key].orEmpty().none { it.url == source.url }) { "Already listed" }
-        val next = if (remove) items - source else items + source
+        val next = if (remove) items.filterNot { it.url == source.url } else items + source
         if (next.isEmpty()) user.remove(key) else user[key] = next
         val json = JSONObject()
         user.forEach { (id, sources) ->

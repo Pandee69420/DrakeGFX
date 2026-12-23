@@ -1,5 +1,32 @@
 # DrakeGFX development
 
+## SFile uploaders and coverage · 23 December 2026
+
+The bundled catalogue grew from 2,102 to 3,416 pairings across 130 heroes. It now has 9,973 links, including 8,985 SFile browser pages across 3,405 pairings. Of the 6,923 newly listed SFile URLs, 13 replace older uploads from the same account for the same pairing. The catalogue gained 1,314 previously unsupported pairings and 189 previously unsupported target skins. All five pairings that depended exclusively on SafeFileKu or ScriptMLBB.com have SFile replacements. Removed 57 SafeFileKu and 116 ScriptMLBB.com links. GitHub, ModsFire, MediaFire and user-added links are preserved.
+
+The picker shows the host and uploader above the original listing title. The browser and newly saved ZIP details also credit the uploader. If an existing custom URL becomes a bundled source, the picker shows one credited option. Removing that custom entry reveals the bundled one.
+
+The importer checked 43,119 distinct ZIP listings within the size filter. It keeps at most three SFile options per pairing, one per account, preferring the newest match within an account. It retains the existing collections and prioritizes large public catalogues with substantial download counts. The profiles did not expose a comparable like count. The last two accounts fill gaps only. The earlier Dapur Script entries on SFile belong to mawan.
+
+| SFile uploader | Selected links |
+| --- | ---: |
+| [Script Skin MLBB](https://sfile.co/user/7147661725370744/files) | 2,113 |
+| [mawan](https://sfile.co/user/7955471775754238/files) | 163 |
+| [Ronzmlbb](https://sfile.co/user/6959101708516498/files) | 2,619 |
+| [Akira Official](https://sfile.co/user/7344261738111681/files) | 2,539 |
+| [vemozky](https://sfile.co/user/6820211697273814/files) | 547 |
+| [Dany Oktavian](https://sfile.co/user/6797971695661675/files) | 291 |
+| [Cosmos Quantum](https://sfile.co/user/6940411706280184/files) | 422 |
+| [Kyellmlbb](https://sfile.co/user/8086211784268298/files) | 28 |
+| [YT Fanxz](https://sfile.co/user/8265081796416157/files) | 9 |
+| [K4IJ1](https://sfile.co/user/7379621740648618/files) | 233 |
+| [Crow1](https://sfile.co/user/7306791735554302/files) | 17 |
+| [Bhakemon](https://sfile.co/user/7210841729448039/files) | 4 |
+
+Run `python -B tools/sfile.py --fetch` to cache public listing pages under `build/sfile-listings`. Review the totals, lost pairings and `build/sfile-listings/unmatched.txt`. Run `python -B tools/sfile.py --write` to regenerate the bundled JSON from that cache. Bare Collector titles are ambiguous for Sun and Balmond. Four dated Sun file IDs predate [Celestial Rebel](https://www.youtube.com/watch?v=CS2fHNqF7nc) and identify Wicked Flames. Explicit Titans labels use the [official lineup](https://www.youtube.com/watch?v=c_357g_B1G8).
+
+Both debug APKs built. Lint found no issues. All 44 JVM tests, 14 offline Android tests on a temporary emulator and four Python tests (`python -B -m unittest discover -s tools`) passed. Verified that regeneration produces the same catalogue, every SFile URL and title occurs in its credited listing, and the debug APK contains the expected JSON. No matching roster uploads were confirmed for Dori, Lolita, Marcel or Sora. Listing titles cannot establish ZIP contents, availability or game compatibility. No skin ZIPs were downloaded or applied for this refresh.
+
 ## Multiple skins per hero and favorite replacement · 23 December 2026
 
 Injection preflight groups applied ZIPs by hero on the selected destination, independent of the starting skin or favorite. Single and bulk injections pause before any writes if a planned skin would overlap an existing hero or another skin in the batch. The warning offers Cancel and Inject anyway. Automatic conflict skipping still protects shared paths and cannot suppress the hero warning. Already applied, duplicate and fully blocked ZIPs add no new skin.
@@ -110,7 +137,7 @@ Default to skin starts with the hero’s original appearance. Skin to skin inclu
 
 The [public listing](https://sfile.co/user/714766/files) contained 5,448 entries across 218 pages, including 5,374 ZIPs. The importer added 1,996 browser links covering 120 heroes and 1,067 previously unsupported pairings. It selects the first matching upload in listing order for each pairing, ignores ambiguous tiers and keeps existing sources. Filename matches do not verify the contents.
 
-Run `python tools/sfile.py --fetch` to cache listings under build and inspect sfile-unmatched.txt. Run `python tools/sfile.py --write` to regenerate sources.json from the cache. Run `python -B -m unittest discover -s tools` to check the mappings. On emulator-5554, Aamon showed Default for Duke of Shards and Basic for Night’s Edge. The 27.23 MB SFile ZIP for Default to Vessel of Deceit downloaded, validated and linked successfully. The test copy was removed without applying it. SFile showed unrelated advertising, so DrakeGFX restricts SFile browser requests to sfile.co, sfile.mobi and their subdomains. Long-press the file link after the countdown if tapping opens a popup. No game compatibility test was performed.
+On emulator-5554, Aamon showed Default for Duke of Shards and Basic for Night’s Edge. The 27.23 MB SFile ZIP for Default to Vessel of Deceit downloaded, validated and linked successfully. The test copy was removed without applying it. SFile showed unrelated advertising, so DrakeGFX restricts SFile browser requests to sfile.co, sfile.mobi and their subdomains. Long-press the file link after the countdown if tapping opens a popup. No game compatibility test was performed.
 
 ## Hero-linked downloads and injection · 16 December 2026
 

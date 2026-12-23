@@ -56,7 +56,8 @@ internal fun DownloadBrowser(
                 }
                 val hint = if (isSFileHost(source.host)) "Long-press the download button after the countdown."
                     else "Choose the matching ZIP on this page."
-                Text(notice ?: "$label • $hint",
+                val title = source.uploader?.let { "$label • Uploaded by $it" } ?: label
+                Text(notice ?: "$title • $hint",
                     Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     color = if (notice == null) Muted else MaterialTheme.colorScheme.error)
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())

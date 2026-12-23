@@ -72,6 +72,13 @@ class RosterTest {
             assertEquals(listOf(custom, bundled), reopened.links.value[pair.key])
             assertNull(reopened.links.value[reverse.key])
             assertThrows(IllegalArgumentException::class.java) { reopened.update(pair, custom, false) }
+            val credited = bundled.copy(url = custom.url, uploader = "Uploader")
+            reopened.load(mapOf(pair.key to listOf(credited)))
+            val merged = reopened.links.value.getValue(pair.key).single()
+            assertTrue(merged.custom)
+            assertEquals("Uploader", merged.uploader)
+            reopened.update(pair, merged, true)
+            assertEquals(credited, reopened.links.value.getValue(pair.key).single())
         } finally {
             book.update(pair, custom, true)
         }
@@ -85,7 +92,7 @@ class RosterTest {
         val sources = readSources(assets.open("sources.json").bufferedReader().use { it.readText() })
         assertTrue(sources.getValue("dyrroth:851:853").size >= 2)
         val sfile = sources.mapValues { (_, options) ->
-            options.filter { it.name.startsWith("SFile · Script Skin MLBB") }
+            options.filter { it.uploader == "Script Skin MLBB" }
         }
         assertTrue(sfile.getValue("dyrroth:851:853").single().name.contains("Default", ignoreCase = true))
         assertTrue(sfile.getValue("dyrroth:852:853").single().name.contains("Basic", ignoreCase = true))
@@ -99,6 +106,11 @@ class RosterTest {
             assertNotEquals(from, to)
             assertEquals(options.size, options.distinctBy { it.url }.size)
             assertTrue(options.all { !it.direct || it.sha256 != null })
+            val uploads = options.filter { it.host == "sfile.co" }
+            assertTrue(uploads.all { !it.direct && !it.uploader.isNullOrBlank() })
+            assertTrue(uploads.size <= 3)
+            assertEquals(uploads.size, uploads.distinctBy { it.uploader }.size)
+            assertTrue(options.none { it.host.removePrefix("www.") in setOf("safefileku.com", "scriptmlbb.com") })
         }
     }
 

@@ -95,7 +95,7 @@ internal class LibraryModel(application: Application) : AndroidViewModel(applica
         activeDownload = control
         try {
             downloadZip(request?.url ?: source.url, progress, request, control) { stream ->
-                library.importZip("${item.label} · ${source.name}.zip", stream, progress, source.sha256,
+                library.importZip("${item.label} · ${source.credit ?: source.name}.zip", stream, progress, source.sha256,
                     pairing = { item.pair.key })
             }
         } finally {

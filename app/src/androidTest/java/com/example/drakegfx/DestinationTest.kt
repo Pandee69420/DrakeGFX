@@ -69,13 +69,20 @@ class DestinationTest {
         compose.waitUntil(10_000) { !model.ui.value.busy }
         val hero = compose.activity.assets.roster().first { it.skins.size > 1 }.copy(slug = "fixture")
         val pair = Pairing(hero.slug, hero.skins[0].id, hero.skins[1].id)
-        model.book.load(mapOf(pair.key to listOf(Source("Fixture", "https://example.invalid/test.zip", direct = true))))
+        model.book.load(mapOf(pair.key to listOf(
+            Source("Fixture", "https://example.invalid/test.zip", direct = true),
+            Source("File one", "https://sfile.co/one", uploader = "First"),
+            Source("File two", "https://sfile.co/two", uploader = "Second")
+        )))
         compose.setContent { DrakeGFXTheme { FavoritesPage(listOf(hero), mapOf(hero.slug to pair), model) } }
         compose.onNodeWithText("1 skin").assertExists()
         compose.onNodeWithText("Inject all (0)").assertIsNotEnabled()
         compose.onNodeWithText("Download").performClick()
         compose.onNodeWithText("Import ZIP from device").assertExists()
         compose.onNodeWithText("Download ZIP").assertExists()
+        compose.onNodeWithText("sfile.co · Uploaded by First").assertExists()
+        compose.onNodeWithText("sfile.co · Uploaded by Second").assertExists()
+        compose.onNodeWithText("File two").assertExists()
         compose.onNodeWithText("Download & inject").assertDoesNotExist()
         compose.onNodeWithText("Inject").assertDoesNotExist()
         check(model.ui.value.operation == "Reading library")

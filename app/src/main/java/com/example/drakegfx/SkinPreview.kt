@@ -117,8 +117,9 @@ internal fun SkinPreview(entry: SkinEntry, model: LibraryModel, dismiss: () -> U
                     if (from != null && (saved == null || showSources)) {
                         options.forEach { option ->
                             Column(Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(16.dp)).padding(14.dp)) {
-                                Text(option.name, fontWeight = FontWeight.SemiBold)
-                                Text(option.host, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Text(option.credit ?: option.name, fontWeight = FontWeight.SemiBold)
+                                Text(if (option.uploader == null) option.host else option.name,
+                                    color = Muted, style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (saved == null) TextButton({
                                         if (option.direct) model.download(item, option) else browser = option
