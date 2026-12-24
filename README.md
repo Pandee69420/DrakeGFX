@@ -127,4 +127,6 @@ DrakeGFX is an independent fan project unaffiliated with Moonton. Mobile Legends
 
 Copyright © 2026 Pandee · [drakegfx0@gmail.com](mailto:drakegfx0@gmail.com)
 
+Pandee created DrakeGFX with help from [OpenAI Codex](https://openai.com/codex/) on implementation, testing and documentation.
+
 DrakeGFX’s original source code and tools are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). The software comes without warranty. If you distribute an APK, make the corresponding source for that exact build available under the same license.
