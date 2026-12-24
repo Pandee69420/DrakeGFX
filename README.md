@@ -1,26 +1,91 @@
-# DrakeGFX
+<p align="center">
+  <img src="docs/assets/drakegfx.svg" width="88" height="88" alt="DrakeGFX icon">
+</p>
 
-DrakeGFX is an Android skin manager for MLBB. Browse the offline catalogue, save a skin ZIP from a source you trust or import one from your device, and keep one favorite pairing per hero. The app tracks applied files separately for the India and Global editions.
+<h1 align="center">DrakeGFX</h1>
 
-**Account risk.** Modifying game files can lead to a ban. Only make changes you are authorized to make. Finish your match, close the game and remove it from recents before using DrakeGFX. These precautions cannot guarantee protection from a ban.
+<p align="center">
+  An Android skin manager for the India and Global editions of MLBB.<br>
+  Browse heroes offline, save skin ZIPs and restore your original files.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Pandee69420/DrakeGFX/releases/tag/v1.1"><img src="docs/assets/version.svg" alt="Release v1.1"></a>
+  <a href="#install"><img src="docs/assets/android.svg" alt="Android 11 or newer"></a>
+  <a href="LICENSE"><img src="docs/assets/license.svg" alt="License GPL-3.0-only"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Pandee69420/DrakeGFX/releases/download/v1.1/DrakeGFX-v1.1.apk"><img src="docs/assets/download.svg" width="240" alt="Download the signed DrakeGFX v1.1 APK"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Installation</a> ·
+  <a href="https://github.com/Pandee69420/DrakeGFX/releases/download/v1.1/DrakeGFX-v1.1.apk.sha256">SHA-256 checksum</a> ·
+  <a href="CHANGELOG.md">Release notes</a> ·
+  <a href="#build-and-test">Build from source</a>
+</p>
+
+> [!WARNING]
+> **Modifying game files can lead to an account ban.** Only make changes you are authorized to make. Finish your match, close the game and remove it from recents before using DrakeGFX. These precautions cannot guarantee protection from a ban.
+
+## Explore DrakeGFX
+
+<p align="center">
+  <a href="docs/screenshots/heroes.png"><img src="docs/screenshots/heroes.png" width="32%" alt="Heroes catalogue with search and role filters"></a>
+  <a href="docs/screenshots/skins.png"><img src="docs/screenshots/skins.png" width="32%" alt="Alucard’s profile and starting skin options"></a>
+  <a href="docs/screenshots/favorites.png"><img src="docs/screenshots/favorites.png" width="32%" alt="Favorites grid with four saved pairings and batch actions"></a>
+</p>
+
+| Feature | What you can do in v1.1 |
+| --- | --- |
+| **Offline catalogue** | Search 134 heroes, filter by role and preview skins. Find sources for 3,416 starting and target skin pairings. |
+| **ZIP library** | Import a ZIP from your device or download from a source you trust. Track or cancel a transfer and reuse saved ZIPs offline. |
+| **Favorites** | Save one pairing per hero. Replacing an applied favorite restores it first and keeps the ZIP in your Library. |
+| **File conflicts** | DrakeGFX skips overlapping files by default. Turn off **Always skip files with conflicts** in Settings to review them yourself. |
+| **Restoration** | Restore one skin or a group. DrakeGFX keeps backups separate for each edition and preserves files changed by game updates. |
 
 ## Install
 
-1. On Android 11 or newer, open this repository’s **Releases** page and download the signed APK under **Assets**. GitHub’s source archives contain the project files.
+1. On Android 11 or newer, [download DrakeGFX-v1.1.apk](https://github.com/Pandee69420/DrakeGFX/releases/download/v1.1/DrakeGFX-v1.1.apk) or select the signed APK under **Assets** on the [v1.1 release page](https://github.com/Pandee69420/DrakeGFX/releases/tag/v1.1). GitHub’s source archives contain the project files.
 2. Open the APK to install it. You can browse the catalogue and save ZIPs without Shizuku.
 3. To change game files, install [Shizuku](https://shizuku.rikka.app/) and follow its [wireless debugging guide](https://shizuku.rikka.app/guide/setup/#start-via-wireless-debugging). Start Shizuku again after restarting your device.
 4. In **Settings**, check the selected edition and grant Shizuku access. **Help** reopens the first-launch guide.
 
-The release signing certificate’s SHA-256 fingerprint is
-`AE1C471DEFBBCE5B8EE45389AD191755FE373B9520A4D16909A8CB731BF4E5F0`.
-You can compare it with the certificate reported by `apksigner verify --print-certs` for the downloaded APK.
+**Updating an existing installation?** Restore applied skins first. See the [upgrade instructions](CHANGELOG.md#updating) if Android reports a signature conflict.
 
-## Use
+<details>
+<summary>Verify the APK and signing certificate</summary>
 
-- In **Heroes**, choose a hero, the starting skin you use in game, and the skin you want to see. Download or import the matching ZIP, then select **Inject**.
-- **Favorites** groups frequently used pairings. Inject all uses saved ZIPs. Restore all here affects only applied favorites.
-- **Library** shows all saved ZIPs. Restore a skin before switching to another for the same hero to avoid mixed effects. Restore all here covers the selected edition.
-- **Restore before updating the game, clearing app data or uninstalling DrakeGFX.** Private restore records are lost if you clear app data or uninstall. If an operation is interrupted, reopen Library and follow the recovery prompt.
+Compare the APK’s SHA-256 hash with the [published checksum](https://github.com/Pandee69420/DrakeGFX/releases/download/v1.1/DrakeGFX-v1.1.apk.sha256). To check the signature, run the following command with Android SDK Build Tools.
+
+```sh
+apksigner verify --print-certs DrakeGFX-v1.1.apk
+```
+
+The signing certificate’s SHA-256 fingerprint should match this value.
+
+```text
+AE1C471DEFBBCE5B8EE45389AD191755FE373B9520A4D16909A8CB731BF4E5F0
+```
+
+</details>
+
+## Apply and restore skins
+
+1. In **Heroes**, choose a hero, the starting skin you use in the game and the skin you want to see.
+2. Download or import the matching ZIP, then select **Inject**. Restore the previous skin before applying another to the same hero to avoid mixed effects.
+3. Open **Library** to find all saved ZIPs and restore individual skins. Save frequently used pairings to **Favorites** for quick access.
+
+**Inject all** in Favorites uses ZIPs you have already saved. The scope of **Restore all** depends on where you tap it.
+
+| Where | What Restore all affects |
+| --- | --- |
+| **Favorites** | Only applied favorites in the selected edition |
+| **Library** | Every applied skin in the selected edition |
+
+> [!IMPORTANT]
+> **Restore before updating the game, clearing app data or uninstalling DrakeGFX.** Clearing app data or uninstalling erases private restore records. If an operation is interrupted, reopen Library and follow the recovery prompt.
 
 Game operations support the primary Android user and the existing assets directory for India (`com.mobiin.gp`) or Global (`com.mobile.legends`). Archive contents cannot select the destination.
 
@@ -50,8 +115,16 @@ The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`. Both builds can
 
 See [development notes](DEVELOPMENT.md) for architecture, release signing and catalogue maintenance. See [v1.1 release notes](CHANGELOG.md) for changes since v1.0.
 
-## License and credits
+## Third-party credits
 
-Copyright © 2026 Pandee. DrakeGFX’s original source code and tools are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). The software comes without warranty. If you distribute an APK, make the corresponding source for that exact build available under the same license.
+DrakeGFX is an independent fan project unaffiliated with Moonton. Mobile Legends, Moba Legends, hero names and artwork belong to Moonton and their respective rights holders.
 
-DrakeGFX is an independent fan project. It is unaffiliated with Moonton. The [third-party notices](app/src/main/assets/THIRD-PARTY.md) describe the catalogue, artwork and libraries. Skin archives are hosted by their respective uploaders. The app includes links and uploader credits.
+- The catalogue adapts records from [MLBBDex](https://github.com/achedon12/mlbb) by achedon12 and the [Mobile Legends Wiki](https://mobilelegends.fandom.com/). Wiki-derived material is shared under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- Skin ZIPs are hosted by their respective uploaders. DrakeGFX lists source links and credits SFile uploaders in the app.
+- See the [third-party notices](app/src/main/assets/THIRD-PARTY.md) for catalogue sources, artwork rights and library licenses, including Shizuku, AndroidX and Kotlin.
+
+## Copyright and contact
+
+Copyright © 2026 Pandee · [drakegfx0@gmail.com](mailto:drakegfx0@gmail.com)
+
+DrakeGFX’s original source code and tools are licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). The software comes without warranty. If you distribute an APK, make the corresponding source for that exact build available under the same license.

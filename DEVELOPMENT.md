@@ -1,5 +1,11 @@
 # DrakeGFX development
 
+## v1.1 release · 24 December 2026
+
+Published the [signed APK and checksum](https://github.com/Pandee69420/DrakeGFX/releases/tag/v1.1) from tag `v1.1` to the private repository. Both GitHub asset digests matched the local files. The public distribution review below remains open.
+
+README screenshots in `docs/screenshots/` come from the signed release running on an isolated emulator without MLBB installed. The icon and badges live in `docs/assets/`. When publishing another version, update the version badge, release links, APK filename and checksum links together.
+
 ## v1.1 release preparation · 24 December 2026
 
 Both Android variants use version code 2. The signed release is version 1.1 and debug is 1.1-debug. The release includes first-launch Help, the source catalogue, GPL-3.0-only terms for DrakeGFX and separate third-party notices. Keep the bundled `GPL-3.0.txt` identical to the repository's `LICENSE`.
